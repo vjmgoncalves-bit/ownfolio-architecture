@@ -9,5 +9,5 @@ needs. Until then, tax facts appear only where another spec needs them:
 - interest paid with tax withheld (`ACCT-020` in
   [`../accounts/12-accounts.md`](../accounts/12-accounts.md)).
 
-Not part of release 0.0.1. A tax spec, when it comes, gets its own area (for
+Not part of release 0.1.0. A tax spec, when it comes, gets its own area (for
 example `TAX`) and the next free file number in the app.
