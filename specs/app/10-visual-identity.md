@@ -118,5 +118,5 @@ fill, and chart animations, if any, last 250 ms or less.
 ## Open questions
 
 - Platform app icons and the splash screen: decided by the owner,
-  2026-11-30 (release 0.0.1 question 7), from the existing logo
+  2026-11-30 (release 0.1.0 question 7), from the existing logo
   (`UI-011`, `UI-012`).

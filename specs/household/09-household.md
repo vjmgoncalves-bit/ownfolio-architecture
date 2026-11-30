@@ -236,12 +236,12 @@ free and the state can be asked for "as of" any date.
 
 ## Open questions
 
-- **Adults and dependents** (decided by the owner, 2026-11-30, release 0.0.1
+- **Adults and dependents** (decided by the owner, 2026-11-30, release 0.1.0
   question 1): a stored, required kind, suggested from age and always
   confirmed; dependents may own accounts (`HH-016`, `HH-017`). Treating the
   kind as personal data (`HH-040`) follows the conservative default for
   anything about members; it only affects what the MCP server shares
-  without `--personal`, which is outside 0.0.1.
+  without `--personal`, which is outside 0.1.0.
 
 - **Members leaving the household.** Death, separation or a child moving out:
   should there be `member.left` with an `effectiveFrom`, and what happens to

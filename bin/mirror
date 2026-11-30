@@ -7,7 +7,7 @@
 #
 # <product> is the name of a file in mirrors/ (app, bank-directory).
 # Run it from a checkout of this repository at the spec tag the product
-# implements (for example `git checkout spec-v0.0.1`), or at main before the
+# implements (for example `git checkout spec-v0.1.0`), or at main before the
 # first tag. It then writes that tag (or `unreleased@<commit>`) to
 # factory/SPEC_VERSION in the product checkout.
 #

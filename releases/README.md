@@ -18,7 +18,7 @@ After the tag:
 - a change to a rule, a new rule or a new open question goes to the **next**
   version's file (create it if needed) and to `main`;
 - a mistake that blocks implementation of the tagged release is fixed in a
-  patch release (`0.0.1` → `0.0.2`), never by moving the tag;
+  patch release (`0.1.0` → `0.1.1`), never by moving the tag;
 - product repositories move to a new tag with a PR that runs `bin/mirror` and
   updates `factory/SPEC_VERSION`.
 
@@ -26,4 +26,4 @@ After the tag:
 
 | Version | Status | Scope |
 | :--- | :--- | :--- |
-| [0.0.1](0.0.1.md) | draft | The app as it is, its look, household registration, adding bank accounts (Standard and Premium) |
+| [0.1.0](0.1.0.md) | signed off, tagged `spec-v0.1.0` | The app as it is, its look, household registration, adding bank accounts (Standard and Premium) |

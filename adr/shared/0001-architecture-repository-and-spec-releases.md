@@ -21,7 +21,7 @@ place to settle them.
    the system model. Only the spec writer and the software architect write
    there; the owner approves every PR. Every other role reads it.
 2. **Spec releases are tags.** A meaningful iteration is released as
-   `spec-vMAJOR.MINOR.PATCH`, starting with `spec-v0.0.1`. The tag freezes
+   `spec-vMAJOR.MINOR.PATCH`, starting with `spec-v0.1.0`. The tag freezes
    what that release must do. A change after a tag belongs to the next
    version. Each release has a file in `releases/` with its scope, rules,
    open questions and sign-off.

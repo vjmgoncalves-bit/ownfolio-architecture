@@ -26,11 +26,11 @@ Every change is a PR that the owner approves. See [`AGENTS.md`](AGENTS.md).
 ## Releases and spec tags
 
 A meaningful iteration is a **spec release**, tagged `spec-vMAJOR.MINOR.PATCH`
-(the first is `spec-v0.0.1`). The tag freezes what that release of the
+(the first is `spec-v0.1.0`). The tag freezes what that release of the
 product must do. Product repositories record the tag they implement, and a
 change after the tag goes into the next spec version. The process is in
 [`releases/README.md`](releases/README.md); the release being specified now
-is [`releases/0.0.1.md`](releases/0.0.1.md).
+is [`releases/0.1.0.md`](releases/0.1.0.md).
 
 ## Layout
 
@@ -70,7 +70,7 @@ repository's own `factory/` folder, so each product repository keeps a
 tag). The copy is made with `bin/mirror`, never edited by hand:
 
 ```sh
-git -C ../ownfolio-architecture checkout spec-v0.0.1
+git -C ../ownfolio-architecture checkout spec-v0.1.0
 ../ownfolio-architecture/bin/mirror app .            # in the app repository
 ../ownfolio-architecture/bin/mirror app . --check    # does the copy match?
 ```
