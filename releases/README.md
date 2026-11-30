@@ -1,0 +1,29 @@
+# Spec releases
+
+A spec release is a set of rules that one release of OwnFolio must satisfy,
+frozen by a git tag. Engineers build against a tag, never against a moving
+`main`.
+
+## Life of a release
+
+| Status | What it means | Who moves it |
+| :--- | :--- | :--- |
+| `draft` | The scope is being written. Rules and open questions change freely on `main`. | spec writer, architect |
+| `ready for sign-off` | Every rule in scope is written, every open question that blocks the release is answered, and the architect's design covers every rule. | spec writer |
+| `signed off` | The owner accepted the scope. The owner tags `main` as `spec-vX.Y.Z`. | owner |
+| `implemented` | Every product repository's work for the release is merged and pins this tag. | spec writer, after the engineers report |
+
+After the tag:
+
+- a change to a rule, a new rule or a new open question goes to the **next**
+  version's file (create it if needed) and to `main`;
+- a mistake that blocks implementation of the tagged release is fixed in a
+  patch release (`0.0.1` → `0.0.2`), never by moving the tag;
+- product repositories move to a new tag with a PR that runs `bin/mirror` and
+  updates `factory/SPEC_VERSION`.
+
+## Releases
+
+| Version | Status | Scope |
+| :--- | :--- | :--- |
+| [0.0.1](0.0.1.md) | draft | The app as it is, its look, household registration, adding bank accounts (Standard and Premium) |

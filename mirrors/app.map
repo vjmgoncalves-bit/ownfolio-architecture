@@ -1,0 +1,16 @@
+# What the app repository (vjmgoncalves-bit/ownfolio) keeps a read-only copy of.
+# <path in this repository>  <path in the app repository>
+# A directory maps every file directly inside it. Read by bin/mirror.
+specs/core/                 factory/specs/
+specs/household/            factory/specs/
+specs/accounts/             factory/specs/
+specs/securities/           factory/specs/
+specs/p2p/                  factory/specs/
+specs/real-estate/          factory/specs/
+specs/app/                  factory/specs/
+schemas/app/LICENSE                         factory/schemas/LICENSE
+schemas/app/journal-event.schema.json       factory/schemas/journal-event.schema.json
+schemas/app/import-batch.schema.json        factory/schemas/import-batch.schema.json
+schemas/app/events/                         factory/schemas/events/
+schemas/app/mcp/                            factory/schemas/mcp/
+architecture/system.yaml                    architecture/system.yaml

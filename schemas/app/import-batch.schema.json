@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/import-batch.schema.json",
+  "title": "ownfolio import batch",
+  "description": "DRAFT. What an import plugin hands to the app (specs/08-import-plugins.md, ADR 0006). Licensed Apache-2.0.",
+  "type": "object",
+  "required": ["v", "batchId", "plugin", "source", "createdAt", "events"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "batchId": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "description": "ULID chosen by the plugin." },
+    "plugin": {
+      "type": "object",
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+([.-][a-z0-9]+)*$", "description": "Reverse-DNS or slug, e.g. dev.ownfolio.import.example-broker." },
+        "version": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "fileName": { "type": "string" },
+        "institution": { "type": "string" },
+        "periodStart": { "type": "string", "format": "date" },
+        "periodEnd": { "type": "string", "format": "date" }
+      }
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "payload"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$", "description": "Same event types as the journal." },
+          "externalId": { "type": "string", "description": "Stable ID from the source (e.g. a transaction reference), used for de-duplication (IMPORT-004)." },
+          "payload": { "type": "object" }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Rows the plugin could not interpret, shown to the user during review."
+    }
+  }
+}

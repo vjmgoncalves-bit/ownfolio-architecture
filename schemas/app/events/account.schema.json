@@ -1,0 +1,529 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/events/account.schema.json",
+  "title": "ownfolio deposit account and cash transaction event payloads",
+  "description": "DRAFT. The `type` and `payload` of account, transaction and transfer journal events (specs/12-accounts.md). The envelope fields (id, hlc, deviceId, seq, refs) are in journal-event.schema.json. Voiding events have an empty payload; their `refs` names the voided event (ACCT-026). Cross-field rules (currency of the account, dates against openedOn, balances) are checked by the projection, which reports replay warnings (ACCT-027).",
+  "type": "object",
+  "required": [
+    "type",
+    "payload"
+  ],
+  "properties": {
+    "type": {
+      "enum": [
+        "account.opened",
+        "account.updated",
+        "account.ownersChanged",
+        "account.closed",
+        "transaction.recorded",
+        "transfer.recorded",
+        "transaction.voided",
+        "transfer.voided"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "account.opened"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/account_opened"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "account.updated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/account_updated"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "account.ownersChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/account_ownersChanged"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "account.closed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/account_closed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transaction.recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/transaction_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transfer.recorded"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/transfer_recorded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transaction.voided"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/voided"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transfer.voided"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/voided"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "calendarDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "ISO 8601 calendar date (HH-013). Real-date checks are done in code."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217 alphabetic code (MONEY-002). Membership in the currency table is checked in code."
+    },
+    "money": {
+      "$ref": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/journal-event.schema.json#/$defs/money"
+    },
+    "accountName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^\\S(.*\\S)?$",
+      "description": "Trimmed, 1 to 100 characters (ACCT-003)."
+    },
+    "iban": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$",
+      "description": "Upper case, no spaces (ACCT-007). The country length and mod-97 check are done in code. Personal data (ACCT-060)."
+    },
+    "bankName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(.*\\S)?$"
+    },
+    "institution": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "directoryId",
+            "name",
+            "country"
+          ],
+          "properties": {
+            "directoryId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "name": {
+              "$ref": "#/$defs/bankName"
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "bic": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$",
+              "description": "Upper case ISO 9362 form (ISO 9362). That its country code matches `country` is checked in code."
+            },
+            "logo": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "description": "SHA-256 of the logo file saved in attachments/ (ACCT-048)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/bankName"
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "bic": {
+              "type": "string",
+              "pattern": "^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$",
+              "description": "Upper case ISO 9362 form (ISO 9362). That its country code matches `country` is checked in code."
+            }
+          }
+        }
+      ],
+      "description": "Snapshot of a directory entry, or a typed bank: a name and optionally country and BIC (ACCT-006, ACCT-035)."
+    },
+    "owners": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memberId",
+          "weight"
+        ],
+        "properties": {
+          "memberId": {
+            "$ref": "#/$defs/ulid"
+          },
+          "weight": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      },
+      "description": "Each member at most once; checked in code (ACCT-005)."
+    },
+    "account_opened": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "kind",
+        "name",
+        "currency",
+        "openedOn",
+        "owners"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "kind": {
+          "const": "deposit"
+        },
+        "name": {
+          "$ref": "#/$defs/accountName"
+        },
+        "currency": {
+          "$ref": "#/$defs/currency"
+        },
+        "openedOn": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "owners": {
+          "$ref": "#/$defs/owners"
+        },
+        "institution": {
+          "$ref": "#/$defs/institution"
+        },
+        "iban": {
+          "$ref": "#/$defs/iban"
+        }
+      }
+    },
+    "account_updated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId"
+      ],
+      "minProperties": 2,
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "name": {
+          "$ref": "#/$defs/accountName"
+        },
+        "institution": {
+          "$ref": "#/$defs/institution"
+        },
+        "iban": {
+          "$ref": "#/$defs/iban"
+        }
+      }
+    },
+    "account_ownersChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "effectiveFrom",
+        "owners"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "effectiveFrom": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "owners": {
+          "$ref": "#/$defs/owners"
+        }
+      }
+    },
+    "account_closed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "closedOn"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "closedOn": {
+          "$ref": "#/$defs/calendarDate"
+        }
+      }
+    },
+    "transaction_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accountId",
+        "kind",
+        "date",
+        "amount"
+      ],
+      "properties": {
+        "accountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "kind": {
+          "enum": [
+            "openingBalance",
+            "deposit",
+            "withdrawal",
+            "interest",
+            "interestCharge",
+            "fee",
+            "feeRefund",
+            "tax",
+            "taxRefund"
+          ]
+        },
+        "date": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "amount": {
+          "$ref": "#/$defs/money"
+        },
+        "taxWithheld": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "properties": {
+                "minor": {
+                  "minimum": 0
+                }
+              }
+            }
+          ],
+          "description": "Interest only: tax withheld at source, from zero up to the gross amount (ACCT-020)."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Free text, personal data (ACCT-060, LLM-005)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "openingBalance"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "amount": {
+                "properties": {
+                  "minor": {
+                    "not": {
+                      "const": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "amount": {
+                "properties": {
+                  "minor": {
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "interest"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "else": {
+            "properties": {
+              "taxWithheld": false
+            }
+          }
+        }
+      ]
+    },
+    "transfer_recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fromAccountId",
+        "toAccountId",
+        "date",
+        "amount"
+      ],
+      "properties": {
+        "fromAccountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "toAccountId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "date": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "amount": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "properties": {
+                "minor": {
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "voided": {
+      "type": "object",
+      "additionalProperties": false,
+      "maxProperties": 0,
+      "description": "No payload; `refs` on the envelope names the voided event (ACCT-026)."
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/journal-event.schema.json",
+  "title": "ownfolio journal event (envelope)",
+  "description": "DRAFT. One line of a journal/<device-id>.jsonl file. Payload schemas per event type are added by the work orders that introduce each type. See specs/01-ledger-and-storage.md.",
+  "type": "object",
+  "required": ["v", "id", "type", "hlc", "deviceId", "seq", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1, "description": "Envelope format version." },
+    "id": { "type": "string", "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$", "description": "ULID, unique across all devices." },
+    "type": { "type": "string", "pattern": "^[a-z][a-zA-Z0-9]*(\\.[a-z][a-zA-Z0-9]*)+$", "description": "Dotted event type, e.g. account.opened, transaction.recorded, event.voided." },
+    "hlc": { "type": "string", "description": "Hybrid logical clock timestamp: ISO 8601 UTC wall time, counter and node, e.g. 2026-11-26T22:30:00.000Z-0000-<deviceId>." },
+    "deviceId": { "type": "string", "pattern": "^[a-z0-9-]{4,64}$" },
+    "seq": { "type": "integer", "minimum": 0, "description": "Strictly increasing per device file." },
+    "refs": { "type": "array", "items": { "type": "string" }, "description": "IDs of events this event amends or voids." },
+    "payload": { "type": "object" }
+  },
+  "$defs": {
+    "money": {
+      "type": "object",
+      "required": ["minor", "currency"],
+      "additionalProperties": false,
+      "properties": {
+        "minor": { "type": "integer", "description": "Integer minor units (MONEY-001)." },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+      }
+    }
+  }
+}

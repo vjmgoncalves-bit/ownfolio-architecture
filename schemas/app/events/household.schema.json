@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/events/household.schema.json",
+  "title": "ownfolio household and member event payloads",
+  "description": "DRAFT. The `type` and `payload` of household and member journal events (specs/09-household.md). The envelope fields (id, hlc, deviceId, seq) are in journal-event.schema.json.",
+  "type": "object",
+  "required": [
+    "type",
+    "payload"
+  ],
+  "properties": {
+    "type": {
+      "enum": [
+        "household.created",
+        "household.renamed",
+        "household.addressChanged",
+        "household.baseCurrencyChanged",
+        "member.added",
+        "member.updated",
+        "member.taxResidenceChanged"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "household.created"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/household_created"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "household.renamed"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/household_renamed"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "household.addressChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/household_addressChanged"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "household.baseCurrencyChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/household_baseCurrencyChanged"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "member.added"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/member_added"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "member.updated"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/member_updated"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "member.taxResidenceChanged"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/member_taxResidenceChanged"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "ulid": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "calendarDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+      "description": "ISO 8601 calendar date, no time or time zone (HH-013). Real-date checks are done in code."
+    },
+    "country": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$",
+      "description": "ISO 3166-1 alpha-2 (HH-021). Membership in the code table is checked in code."
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "description": "ISO 4217 alphabetic code (HH-050, MONEY-002). Membership in the currency table is checked in code."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\S(.*\\S)?$",
+      "description": "Trimmed, 1 to 200 characters (HH-002, HH-012, HH-020)."
+    },
+    "address": {
+      "type": "object",
+      "required": [
+        "lines",
+        "locality",
+        "country"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "locality": {
+          "$ref": "#/$defs/text"
+        },
+        "region": {
+          "$ref": "#/$defs/text"
+        },
+        "postalCode": {
+          "$ref": "#/$defs/text"
+        },
+        "country": {
+          "$ref": "#/$defs/country"
+        }
+      }
+    },
+    "household_created": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "household_renamed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "household_addressChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effectiveFrom",
+        "address"
+      ],
+      "properties": {
+        "effectiveFrom": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "address": {
+          "$ref": "#/$defs/address"
+        }
+      }
+    },
+    "household_baseCurrencyChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "currency"
+      ],
+      "properties": {
+        "currency": {
+          "$ref": "#/$defs/currency"
+        }
+      }
+    },
+    "member_added": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memberId",
+        "fullName",
+        "birthDate",
+        "kind"
+      ],
+      "properties": {
+        "memberId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "fullName": {
+          "$ref": "#/$defs/text"
+        },
+        "preferredName": {
+          "$ref": "#/$defs/text"
+        },
+        "birthDate": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "kind": {
+          "enum": [
+            "adult",
+            "dependent"
+          ],
+          "description": "HH-016: adult or dependent, always confirmed by the user (HH-017). Never a legal capacity."
+        }
+      }
+    },
+    "member_updated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memberId"
+      ],
+      "minProperties": 2,
+      "properties": {
+        "memberId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "fullName": {
+          "$ref": "#/$defs/text"
+        },
+        "preferredName": {
+          "$ref": "#/$defs/text"
+        },
+        "birthDate": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "kind": {
+          "$ref": "#/$defs/member_added/properties/kind"
+        }
+      }
+    },
+    "member_taxResidenceChanged": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memberId",
+        "effectiveFrom",
+        "countries"
+      ],
+      "properties": {
+        "memberId": {
+          "$ref": "#/$defs/ulid"
+        },
+        "effectiveFrom": {
+          "$ref": "#/$defs/calendarDate"
+        },
+        "countries": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/country"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/sources-manifest.schema.json",
+  "title": "register sources of a build (data/sources/manifest.json)",
+  "description": "For the build that is published, each source's URL, retrieval date, SHA-256 and row counts (DIR-008), and the entries per country, so the build can be reproduced from the raw files attached to its GitHub release. Not published to the CDN; the published manifest is manifest.schema.json. Sources are sorted by id and the file has no timestamp other than the retrieval dates (SHARD-008).",
+  "type": "object",
+  "required": ["v", "sources", "entriesByCountry"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "entriesByCountry": {
+      "type": "object",
+      "description": "The entries the build made, by ISO 3166-1 alpha-2 country; the next build checks its drop against them (DIR-007, OPS-004).",
+      "propertyNames": { "pattern": "^[A-Z]{2}$" },
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/source" }
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": ["id", "url", "retrieved", "sha256", "rows"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "The source id used in entries' sources, such as ecb-mfi." },
+        "url": { "type": "string", "pattern": "^https://[^\\s]+$", "description": "Where the file was downloaded from." },
+        "retrieved": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "YYYY-MM-DD the file was downloaded." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the raw file, lower-case hex." },
+        "rows": {
+          "type": "object",
+          "required": ["total", "used", "malformed"],
+          "additionalProperties": false,
+          "properties": {
+            "total": { "type": "integer", "minimum": 0, "description": "Every non-blank line after the header." },
+            "used": { "type": "integer", "minimum": 0, "description": "Rows that went into entries." },
+            "malformed": { "type": "integer", "minimum": 0, "description": "Rows skipped as malformed (DIR-007)." }
+          }
+        }
+      }
+    }
+  }
+}
