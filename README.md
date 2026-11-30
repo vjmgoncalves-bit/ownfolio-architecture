@@ -66,7 +66,7 @@ not separate repositories (ADR [shared/0001](adr/shared/0001-architecture-reposi
 Agents and CI in a product repository read specs and schemas from that
 repository's own `factory/` folder, so each product repository keeps a
 **read-only copy** of the files it builds against, plus
-`factory/SPEC_VERSION` naming the tag (or `main@<commit>` before the first
+`factory/SPEC_VERSION` naming the tag (or `unreleased@<commit>` before the first
 tag). The copy is made with `bin/mirror`, never edited by hand:
 
 ```sh

@@ -8,7 +8,7 @@
 # <product> is the name of a file in mirrors/ (app, bank-directory).
 # Run it from a checkout of this repository at the spec tag the product
 # implements (for example `git checkout spec-v0.0.1`), or at main before the
-# first tag. It then writes that tag (or `main@<commit>`) to
+# first tag. It then writes that tag (or `unreleased@<commit>`) to
 # factory/SPEC_VERSION in the product checkout.
 #
 # --check changes nothing and exits 1 when a copied file differs or is
@@ -24,7 +24,7 @@ map="$here/mirrors/$product.map"
 [[ -f "$map" ]] || { echo "no mirror map $map" >&2; exit 2; }
 [[ -d "$dest" ]] || { echo "no product checkout at $dest" >&2; exit 2; }
 
-version="$(git -C "$here" describe --tags --exact-match --match 'spec-v*' 2>/dev/null || echo "main@$(git -C "$here" rev-parse --short HEAD)")"
+version="$(git -C "$here" describe --tags --exact-match --match 'spec-v*' 2>/dev/null || echo "unreleased@$(git -C "$here" rev-parse --short HEAD)")"
 differ=0
 
 copy() { # <src file> <dest file>
