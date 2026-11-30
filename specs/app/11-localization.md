@@ -1,6 +1,6 @@
 # 11 · Languages and localization
 
-**Status:** draft · **Issue:** [#14](https://github.com/vjmgoncalves-bit/ownfolio/issues/14) · **Fixtures:** `fixtures/l10n/`
+**Status:** draft · **Issue:** [#14](https://github.com/vjmgoncalves-bit/ownfolio-app/issues/14) · **Fixtures:** `fixtures/l10n/`
 
 ## Model
 

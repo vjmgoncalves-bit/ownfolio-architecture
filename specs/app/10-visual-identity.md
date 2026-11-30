@@ -1,6 +1,6 @@
 # 10 · Visual identity and theme
 
-**Status:** draft · **Issues:** [#12](https://github.com/vjmgoncalves-bit/ownfolio/issues/12), [#29](https://github.com/vjmgoncalves-bit/ownfolio/issues/29)
+**Status:** draft · **Issues:** [#12](https://github.com/vjmgoncalves-bit/ownfolio-app/issues/12), [#29](https://github.com/vjmgoncalves-bit/ownfolio-app/issues/29)
 
 ## Direction
 

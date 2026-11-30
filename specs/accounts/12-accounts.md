@@ -1,6 +1,6 @@
 # 12 · Bank accounts (deposit accounts) and the bank directory
 
-**Status:** draft · **ADRs:** 0002, 0004, 0009 · **Issue:** [#30](https://github.com/vjmgoncalves-bit/ownfolio/issues/30)
+**Status:** draft · **ADRs:** 0002, 0004, 0009 · **Issue:** [#30](https://github.com/vjmgoncalves-bit/ownfolio-app/issues/30)
 
 ## Model
 

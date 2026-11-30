@@ -1,4 +1,4 @@
-# What the app repository (vjmgoncalves-bit/ownfolio) keeps a read-only copy of.
+# What the app repository (vjmgoncalves-bit/ownfolio-app) keeps a read-only copy of.
 # <path in this repository>  <path in the app repository>
 # A directory maps every file directly inside it. Read by bin/mirror.
 specs/core/                 factory/specs/
