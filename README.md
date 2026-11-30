@@ -77,7 +77,7 @@ git -C ../ownfolio-architecture checkout spec-v0.1.0
 
 | Product repository | Mirror map | Copies |
 | :--- | :--- | :--- |
-| [`ownfolio`](https://github.com/vjmgoncalves-bit/ownfolio) | [`mirrors/app.map`](mirrors/app.map) | app specs and schemas, `architecture/system.yaml` |
+| [`ownfolio-app`](https://github.com/vjmgoncalves-bit/ownfolio-app) | [`mirrors/app.map`](mirrors/app.map) | app specs and schemas, `architecture/system.yaml` |
 | [`ownfolio-backend-banks`](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks) | [`mirrors/bank-directory.map`](mirrors/bank-directory.map) | bank directory specs and schemas |
 
 What stays only in the product repositories: work orders, golden fixtures,

@@ -14,7 +14,7 @@
 # signatures from these; they never change a contract without the architect.
 
 repositories:
-  app: vjmgoncalves-bit/ownfolio
+  app: vjmgoncalves-bit/ownfolio-app
   banks: vjmgoncalves-bit/ownfolio-backend-banks
 
 aws:
