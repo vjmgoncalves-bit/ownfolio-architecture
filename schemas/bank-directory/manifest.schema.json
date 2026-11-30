@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/manifest.schema.json",
+  "title": "bank directory manifest (v1)",
+  "description": "The published file /v1/manifest.json (SHARD-001, SHARD-005): the data version, the attribution of every source (DIR-003) and each shard's size and SHA-256.",
+  "type": "object",
+  "required": ["v", "dataVersion", "attribution", "shards"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "dataVersion": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(\\.[0-9]+)?$", "description": "As in the shards (SHARD-001)." },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "format": "uri" },
+          "text": { "type": "string", "minLength": 1, "description": "The attribution text the source's licence asks for (DIR-003)." }
+        }
+      }
+    },
+    "shards": {
+      "type": "object",
+      "description": "One entry per published shard, keyed by prefix: all 1,296 of them (SHARD-005).",
+      "minProperties": 1296,
+      "maxProperties": 1296,
+      "propertyNames": { "pattern": "^[a-z0-9]{2}$" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["size", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "size": { "type": "integer", "minimum": 0, "description": "Bytes of the shard file as published, before any transfer compression." },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}

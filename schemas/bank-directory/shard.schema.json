@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/shard.schema.json",
+  "title": "bank directory shard (v1)",
+  "description": "One published file /v1/shards/<prefix>.json (SHARD-006). Entries are sorted by id, by code point; JSON Schema cannot express the order, so the generator's tests check it. bicNotice is present exactly when at least one entry has a BIC (SHARD-006, SHARD-011).",
+  "type": "object",
+  "required": ["v", "prefix", "dataVersion", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "prefix": { "type": "string", "pattern": "^[a-z0-9]{2}$", "description": "Two Latin characters (SHARD-005, SHARD-010)." },
+    "dataVersion": { "$ref": "#/$defs/dataVersion" },
+    "bicNotice": {
+      "type": "string",
+      "pattern": "^SWIFT © and database rights (January|February|March|April|May|June|July|August|September|October|November|December) [0-9]{4}\\. All rights reserved\\.\nThis Mapping Table has been developed by SWIFT\\. Any use of the Mapping Table, in whole or in part, is subject to the BIC/LEI Mapping Table License Agreement as published with the Mapping Table available on GLEIF’s website\\.\nThe Mapping Table is updated monthly\\. For the latest BIC information and updates, always refer to www\\.swift\\.com/bic \\.$",
+      "description": "The BIC/LEI Mapping Table licence notice, filled in with the English month and year of the GLEIF table version: three lines joined by U+000A, word for word as in NOTICE.md, and the same text as the GLEIF attribution text of the manifest (SHARD-011)."
+    },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/entry" } }
+  },
+  "if": {
+    "required": ["entries"],
+    "properties": { "entries": { "contains": { "required": ["bics"], "properties": { "bics": { "minItems": 1 } } } } }
+  },
+  "then": { "required": ["bicNotice"] },
+  "else": { "not": { "required": ["bicNotice"] } },
+  "$defs": {
+    "dataVersion": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(\\.[0-9]+)?$",
+      "description": "YYYY-MM-DD of the build, plus .N for a second build that day (SHARD-001)."
+    },
+    "entry": {
+      "type": "object",
+      "required": ["id", "displayName", "legalName", "aliases", "country", "bics", "latinNames"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^([A-Z0-9]{18}[0-9]{2}|ecb:[^\\s]+|overlay:[a-z0-9]+(-[a-z0-9]+)*)$",
+          "description": "The directoryId (DIR-002): a LEI, ecb:<RIAD code>, or overlay:<slug>."
+        },
+        "displayName": { "type": "string", "minLength": 1, "description": "As written by the source or overlay, in its original script (SHARD-010)." },
+        "legalName": { "type": "string", "minLength": 1 },
+        "aliases": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "country": { "type": "string", "pattern": "^[A-Z]{2}$" },
+        "bics": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$" } },
+        "latinNames": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Transliterations, as display text, of the names that have Greek or Cyrillic letters (SHARD-010). Empty when every name is Latin."
+        },
+        "logo": {
+          "type": "object",
+          "required": ["type", "data"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "image/png" },
+            "data": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9+/]*={0,2}$", "description": "Base64 of the PNG." }
+          }
+        }
+      }
+    }
+  }
+}

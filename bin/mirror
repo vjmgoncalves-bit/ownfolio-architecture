@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Copies the specs, schemas and system model a product repository builds
+# against from this repository into that repository's read-only copy, or
+# checks that the copy matches.
+#
+#   bin/mirror <product> <product-checkout> [--check]
+#
+# <product> is the name of a file in mirrors/ (app, bank-directory).
+# Run it from a checkout of this repository at the spec tag the product
+# implements (for example `git checkout spec-v0.0.1`), or at main before the
+# first tag. It then writes that tag (or `main@<commit>`) to
+# factory/SPEC_VERSION in the product checkout.
+#
+# --check changes nothing and exits 1 when a copied file differs or is
+# missing. It never deletes a file in the product repository: a spec that is
+# withdrawn here stays there until a person removes it.
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")/.." && pwd)"
+product="${1:?usage: bin/mirror <product> <product-checkout> [--check]}"
+dest="${2:?usage: bin/mirror <product> <product-checkout> [--check]}"
+check="${3:-}"
+map="$here/mirrors/$product.map"
+[[ -f "$map" ]] || { echo "no mirror map $map" >&2; exit 2; }
+[[ -d "$dest" ]] || { echo "no product checkout at $dest" >&2; exit 2; }
+
+version="$(git -C "$here" describe --tags --exact-match --match 'spec-v*' 2>/dev/null || echo "main@$(git -C "$here" rev-parse --short HEAD)")"
+differ=0
+
+copy() { # <src file> <dest file>
+  local src="$1" out="$2"
+  if [[ "$check" == --check ]]; then
+    if ! cmp -s "$src" "$out"; then echo "differs: $out (from ${src#$here/})"; differ=1; fi
+  else
+    mkdir -p "$(dirname "$out")"; cp "$src" "$out"
+  fi
+}
+
+while read -r src out; do
+  [[ -z "$src" || "$src" == \#* ]] && continue
+  if [[ "$src" == */ ]]; then
+    for f in "$here/$src"*; do
+      [[ -f "$f" ]] || continue
+      [[ "$(basename "$f")" == README.md ]] && continue
+      copy "$f" "$dest/$out$(basename "$f")"
+    done
+  else
+    copy "$here/$src" "$dest/$out"
+  fi
+done < "$map"
+
+if [[ "$check" == --check ]]; then
+  pinned="$(cat "$dest/factory/SPEC_VERSION" 2>/dev/null || echo none)"
+  echo "product pins: $pinned; this checkout: $version"
+  [[ $differ -eq 0 ]] && echo "copy matches" || { echo "copy differs from this checkout"; exit 1; }
+else
+  echo "$version" > "$dest/factory/SPEC_VERSION"
+  echo "copied $product at $version into $dest"
+fi

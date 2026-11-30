@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Checks this repository: every rule ID is defined once, and every file a
+# mirror map names exists. Exits 1 on any problem.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+fail=0
+dups="$(grep -rhoE '^\s*-\s+\*\*[A-Z0-9]+-[0-9]{3}\*\*' specs | sed -E 's/.*\*\*([A-Z0-9]+-[0-9]{3})\*\*.*/\1/' | sort | uniq -d)"
+if [[ -n "$dups" ]]; then echo "rule IDs defined more than once:"; echo "$dups"; fail=1; fi
+for map in mirrors/*.map; do
+  while read -r src _; do
+    [[ -z "$src" || "$src" == \#* ]] && continue
+    [[ -e "$src" ]] || { echo "$map: $src does not exist"; fail=1; }
+  done < "$map"
+done
+count="$(grep -rhoE '^\s*-\s+\*\*[A-Z0-9]+-[0-9]{3}\*\*' specs | wc -l)"
+[[ $fail -eq 0 ]] && echo "ok: $count rules, mirror maps complete"
+exit $fail

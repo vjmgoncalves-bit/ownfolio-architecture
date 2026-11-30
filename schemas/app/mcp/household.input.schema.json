@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/mcp/household.input.schema.json",
+  "title": "household tool input",
+  "description": "DRAFT. Input of the `household` MCP tool (specs/07-llm-interface.md, LLM-007, LLM-008).",
+  "type": "object",
+  "required": [
+    "as_of"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "as_of": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "Calendar date the address, tax residences and ages are resolved on."
+    }
+  }
+}

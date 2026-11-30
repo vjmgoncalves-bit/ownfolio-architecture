@@ -1,0 +1,236 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio/factory/schemas/mcp/household.output.schema.json",
+  "title": "household tool output",
+  "description": "DRAFT. Output of the `household` MCP tool. Without --personal, names, birth dates and address lines are absent (LLM-007); with it they are included (LLM-008). `household` is null while the ledger has no household; `address` and a member's `taxResidence` reflect what is in effect on asOf.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "asOf",
+        "personal",
+        "household",
+        "members"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "personal": {
+          "const": false
+        },
+        "household": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "const": "Household"
+                },
+                "address": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "country"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "country": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2}$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "memberId",
+              "label",
+              "age",
+              "taxResidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "memberId": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "age": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Whole years on asOf (HH-015); null if asOf is before the birth date."
+              },
+              "taxResidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "uniqueItems": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "asOf",
+        "personal",
+        "household",
+        "members"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "asOf": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "personal": {
+          "const": true
+        },
+        "household": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "label",
+                "address"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "address": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "lines",
+                        "locality",
+                        "country"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "lines": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "locality": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "postalCode": {
+                          "type": "string"
+                        },
+                        "country": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2}$"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "memberId",
+              "label",
+              "age",
+              "taxResidence",
+              "fullName",
+              "birthDate"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "memberId": {
+                "type": "string",
+                "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "age": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "Whole years on asOf (HH-015); null if asOf is before the birth date."
+              },
+              "taxResidence": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{2}$"
+                },
+                "uniqueItems": true
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "preferredName": {
+                "type": "string"
+              },
+              "birthDate": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

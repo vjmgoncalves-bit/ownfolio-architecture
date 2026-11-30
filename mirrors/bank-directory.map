@@ -1,0 +1,11 @@
+# What the bank directory service repository (vjmgoncalves-bit/ownfolio-backend-banks)
+# keeps a read-only copy of.
+# <path in this repository>  <path in the service repository>
+# A directory maps every file directly inside it. Read by bin/mirror.
+specs/services/bank-directory/                          factory/specs/
+schemas/bank-directory/LICENSE                          factory/schemas/LICENSE
+schemas/bank-directory/shard.schema.json                factory/schemas/shard.schema.json
+schemas/bank-directory/manifest.schema.json             factory/schemas/manifest.schema.json
+schemas/bank-directory/sources-manifest.schema.json     factory/schemas/sources-manifest.schema.json
+schemas/bank-directory/overlay.schema.json              factory/schemas/overlay.schema.json
+schemas/bank-directory/logo-sources.schema.json         factory/schemas/logo-sources.schema.json

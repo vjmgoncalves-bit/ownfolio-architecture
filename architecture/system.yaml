@@ -1,0 +1,255 @@
+# The OwnFolio system model, kept by the software architect (.claude/agents/architect.md).
+# One file for every repository: each component, the repo it lives in, where it
+# runs, and the AWS resources (logical and physical) it is allocated to.
+# `status` is planned (designed, not deployed), built (code exists) or deployed
+# (running where this file says). `architect verify` checks deployed entries.
+# Decisions behind each entry are linked under `decided_in`.
+#
+# Every component has a fully qualified name (`fqn`), like a Java package:
+# ownfolio.<area>.<component>[.<part>]. Areas: `client` (runs on the user's
+# device) and `banks` (the bank directory service). An fqn never changes
+# once used; a renamed component gets a new entry and the old one is retired.
+# Interfaces between components are listed under `interfaces`, with the
+# properties of the interaction. Engineers derive code-level names and
+# signatures from these; they never change a contract without the architect.
+
+repositories:
+  app: vjmgoncalves-bit/ownfolio
+  banks: vjmgoncalves-bit/ownfolio-backend-banks
+
+aws:
+  account: owner-managed        # never write the account id here; the repos are public
+  region: eu-central-1          # banks OPS-001: data and stored copies stay in this region
+  provisioning: cloudformation  # banks ADR 0003: infra/template.yaml + infra/bootstrap.yaml
+  ci_access: github-oidc        # banks OPS-005: one narrow deploy role, no long-lived keys
+
+components:
+  - id: core
+    fqn: ownfolio.client.core
+    repo: app
+    path: packages/ownfolio_core/
+    kind: library
+    runs_on: user device (in-process)
+    status: built
+    decided_in: [app ADR 0001, app ADR 0004]
+
+  - id: journal
+    fqn: ownfolio.client.journal
+    repo: app
+    path: packages/ownfolio_core/lib/src/journal/
+    kind: storage format
+    runs_on: user-owned folder (local disk or a sync folder the user picks)
+    status: planned
+    decided_in: [app ADR 0002]
+
+  - id: app
+    fqn: ownfolio.client.app
+    repo: app
+    path: apps/ownfolio_app/
+    kind: flutter app
+    runs_on: user device (iOS, Android, macOS, Windows, Linux, web)
+    status: built
+    depends_on: [core, journal, bank-directory, token-issuer, token-redeemer]
+    decided_in: [app ADR 0001]
+
+  - id: mcp-server
+    fqn: ownfolio.client.mcp
+    repo: app
+    path: apps/ownfolio_mcp/
+    kind: cli (stdio MCP)
+    runs_on: user device, started by the user's LLM client
+    status: built
+    depends_on: [core, journal]
+    decided_in: [app ADR 0003]
+
+  - id: import-plugins
+    fqn: ownfolio.client.importer
+    repo: app
+    kind: separate executables
+    runs_on: user device (desktop); files shared into the app on mobile
+    status: planned
+    decided_in: [app ADR 0006]
+
+  - id: directory-generator
+    fqn: ownfolio.banks.generator
+    repo: banks
+    path: lib/  # entry point bin/build_directory.dart (WO-0004)
+    kind: dart cli
+    runs_on: GitHub Actions (PR build, publish on merge to main, monthly refresh)
+    status: built
+    decided_in: [banks ADR 0002]
+
+  - id: bank-directory
+    fqn: ownfolio.banks.directory
+    repo: banks
+    kind: static files
+    runs_on: aws
+    status: planned
+    resources:
+      - logical: ShardBucket
+        type: AWS::S3::Bucket
+        notes: private, eu-central-1, origin for CloudFront only
+      - logical: Distribution
+        type: AWS::CloudFront::Distribution
+        notes: access logs off, query strings out of cache key and origin request; shards need a signed URL, manifest public
+      - logical: ErrorRateAlarm
+        type: AWS::CloudWatch::Alarm
+        notes: 5xx rate, emailed through SNS (OPS-008)
+    decided_in: [app ADR 0009, banks ADR 0001, banks ADR 0004]
+
+  - id: token-core
+    fqn: ownfolio.banks.tokens.core
+    repo: banks
+    path: functions/src/
+    kind: library
+    runs_on: in-process in token-issuer, token-redeemer and token-rotation
+    status: planned
+    notes: token formats, fixed challenge, key file, blind signing and token verification; no AWS code, no network, no clock (banks WO-0008)
+    decided_in: [banks ADR 0005, banks ADR 0011]
+
+  - id: token-issuer
+    fqn: ownfolio.banks.tokens.issuer
+    repo: banks
+    path: functions/
+    kind: function
+    runs_on: aws
+    runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
+    status: planned
+    depends_on: [token-core]
+    resources:
+      - logical: IssuerFunction
+        type: AWS::Lambda::Function
+        notes: behind a Lambda function URL; role has no CloudWatch Logs write
+      - logical: PurchaseCountTable
+        type: AWS::DynamoDB::Table
+        notes: keyed by a hash of the purchase id
+    decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
+
+  - id: token-redeemer
+    fqn: ownfolio.banks.tokens.redeemer
+    repo: banks
+    path: functions/
+    kind: function
+    runs_on: aws
+    runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
+    status: planned
+    depends_on: [token-core]
+    resources:
+      - logical: RedeemerFunction
+        type: AWS::Lambda::Function
+        notes: behind a Lambda function URL; returns a 15-minute CloudFront signed policy; no logs
+      - logical: SpentTokenTable
+        type: AWS::DynamoDB::Table
+        notes: TTL past the issuer key's lifetime
+    decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
+
+  - id: token-rotation
+    fqn: ownfolio.banks.tokens.rotation
+    repo: banks
+    path: functions/
+    kind: function
+    runs_on: aws
+    runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
+    status: planned
+    depends_on: [token-core]
+    notes: monthly schedule; makes the next issuer key, stores it in Parameter Store and writes /v1/token-keys.json; not reachable from the internet, no logs (banks TOK-010, TOK-005). Resources come with banks WO-0013's design.
+    decided_in: [banks ADR 0005, banks ADR 0011]
+
+# Contracts between components. `style`: sync (request/response the caller
+# waits for), async (fire and forget, or a queued job) or file (shared files,
+# no network). `idempotent`: repeating the call has no further effect.
+# `batched`: one call carries many items. `identifies_user` must be false
+# for anything that leaves the device, except where a spec names the one
+# thing allowed (TOK-008).
+interfaces:
+  - id: ownfolio.banks.directory.v1.getManifest
+    from: ownfolio.client.app
+    to: ownfolio.banks.directory
+    signature: GET /v1/manifest.json -> Manifest
+    style: sync
+    idempotent: true
+    batched: false
+    cacheable: true
+    identifies_user: false
+    contract: [banks spec 02 (SHARD-001, SHARD-011), banks factory/schemas/manifest.schema.json]
+
+  - id: ownfolio.banks.directory.v1.getShard
+    from: ownfolio.client.app
+    to: ownfolio.banks.directory
+    signature: GET /v1/shards/{prefix}.json (signed URL) -> Shard
+    style: sync
+    idempotent: true
+    batched: false
+    cacheable: true
+    identifies_user: false
+    contract: [app ADR 0009, banks spec 02 (SHARD-006, SHARD-011), banks spec 05 (TOK-001), banks factory/schemas/shard.schema.json, banks factory/fixtures/shards/bic-notice.json]
+    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001)
+
+  - id: ownfolio.banks.directory.v1.getTokenKeys
+    from: ownfolio.client.app
+    to: ownfolio.banks.directory
+    signature: GET /v1/token-keys.json -> TokenKeys (issuerName, issuerUrl, redeemerUrl, keys[month, keyId, publicKey, notBefore])
+    style: sync
+    idempotent: true
+    batched: false
+    cacheable: true
+    identifies_user: false
+    contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
+    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/
+
+  - id: ownfolio.banks.tokens.issuer.issue
+    from: ownfolio.client.app
+    to: ownfolio.banks.tokens.issuer
+    signature: POST {proof, tokenRequests[1..50]} -> {tokenResponses[]} (same order); 400 malformed or not the current key, 403 proof refused, 409 over quota ({remaining}); 429 or 5xx try later
+    style: sync
+    idempotent: false   # each call counts against the purchase's monthly quota
+    batched: true
+    cacheable: false
+    identifies_user: true   # the purchase proof only, allowed by TOK-008
+    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json]
+    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one
+
+  - id: ownfolio.banks.tokens.redeemer.redeem
+    from: ownfolio.client.app
+    to: ownfolio.banks.tokens.redeemer
+    signature: POST {token} -> {policy, signature, keyPairId, expires} (CloudFront signed URL policy, 15 minutes); 400 malformed, 403 not accepted; 429 or 5xx try later
+    style: sync
+    idempotent: false   # a token can be spent once
+    batched: false
+    cacheable: false
+    identifies_user: false
+    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-001, TOK-002, TOK-004), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/redeem.json]
+    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one
+
+  - id: ownfolio.banks.generator.publish
+    from: ownfolio.banks.generator
+    to: ownfolio.banks.directory
+    signature: upload shards, then the manifest last; invalidate the manifest path
+    style: async   # a GitHub Actions job on merge to main
+    idempotent: true    # byte-identical output for the same inputs
+    batched: true
+    cacheable: false
+    identifies_user: false
+    contract: [banks ADR 0002, banks spec 04]
+
+  - id: ownfolio.client.mcp.readLedger
+    from: ownfolio.client.mcp
+    to: ownfolio.client.journal
+    signature: read-only access to the ledger folder
+    style: file
+    idempotent: true
+    batched: false
+    cacheable: false
+    identifies_user: false   # never leaves the device
+    contract: [app ADR 0003, app spec 07]
+
+  - id: ownfolio.client.importer.batch
+    from: ownfolio.client.importer
+    to: ownfolio.client.app
+    signature: import batch file or stdout -> proposed events (the user accepts)
+    style: file
+    idempotent: true
+    batched: true
+    cacheable: false
+    identifies_user: false   # never leaves the device
+    contract: [app ADR 0006, factory/schemas/import-batch.schema.json]
