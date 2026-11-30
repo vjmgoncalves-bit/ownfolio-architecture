@@ -160,6 +160,15 @@ spec 12 and app WO-0021.
     (decided by the owner, 2026-11-30).
   - Any other proof is refused. Desktop and web builds get a proof later
     (app ADR 0007), through a spec change.
+- **TOK-014** Until the app's privacy notice describes the issuer's
+  processing (open question 3), the OwnFolio-hosted issuer accepts **only
+  store test purchases** (App Store sandbox and TestFlight, Google Play
+  licence testers; `TOK-011`) and refuses every production proof with the
+  same answer as any other refused proof. Which kinds it accepts is a
+  setting of the issuer's stack, off for production by default, and is
+  turned on only by a spec change in a later release (release 0.0.1,
+  decided by the owner, 2026-11-30). The redeemer, the signed shards and
+  the app behave the same for tokens bought either way.
 - **TOK-012** The two function URLs use auth type `NONE`. The resource-based
   permissions AWS requires for a public function URL (`lambda:InvokeFunctionUrl`
   with `lambda:FunctionUrlAuthType` `NONE`, and the invoke permission

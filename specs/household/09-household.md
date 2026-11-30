@@ -18,6 +18,7 @@ household
   members
     memberId (ULID)
     fullName, preferredName?
+    kind                        adult | dependent (always confirmed by the user)
     birthDate                   calendar date, no time zone
     tax residence history       [{effectiveFrom, countries[]}] (one or more countries at a time)
 ```
@@ -35,8 +36,8 @@ free and the state can be asked for "as of" any date.
 | `household.renamed` | `name` | `schemas/events/household.schema.json` |
 | `household.addressChanged` | `effectiveFrom`, `address` | `schemas/events/household.schema.json` |
 | `household.baseCurrencyChanged` | `currency` | `schemas/events/household.schema.json` |
-| `member.added` | `memberId`, `fullName`, `preferredName?`, `birthDate` | `schemas/events/household.schema.json` |
-| `member.updated` | `memberId`, any of `fullName`, `preferredName`, `birthDate` | `schemas/events/household.schema.json` |
+| `member.added` | `memberId`, `fullName`, `preferredName?`, `birthDate`, `kind` | `schemas/events/household.schema.json` |
+| `member.updated` | `memberId`, any of `fullName`, `preferredName`, `birthDate`, `kind` | `schemas/events/household.schema.json` |
 | `member.taxResidenceChanged` | `memberId`, `effectiveFrom`, `countries` | `schemas/events/household.schema.json` |
 
 ## Rules
@@ -78,6 +79,21 @@ free and the state can be asked for "as of" any date.
   the birth date. A birthday on 29 February counts as reached on 1 March in
   years that are not leap years. This definition is for display and planning
   only; it is not a legal age (see open questions).
+- **HH-016** Each member has a `kind`: `adult` or `dependent`. It is required
+  in `member.added` and can be changed with `member.updated` (`HH-014`), for
+  example when a child grows up; the app never changes it by itself. A
+  `member.added` without a valid `kind` is ignored and reported as a replay
+  warning. The kind says how the household sees the member, nothing more: it
+  is not a legal capacity, it never limits what a member may own (a
+  dependent can be an account owner, `ACCT-005`), and no rule computes it.
+  A household has at least one adult for its ledger to be set up (`HH-030`).
+- **HH-017** Wherever a member is added (the first-run flow, `HH-031`, and
+  later from Settings), the kind is suggested from the member's age on the
+  entry date (`HH-015`): under 18 suggests `dependent`, 18 or over suggests
+  `adult`. The suggestion is shown on the member's form and on the review
+  step and is confirmed like every other default (`HH-034`). Changing the
+  birth date updates the suggestion only while the user has not picked a
+  kind themselves.
 
 ### Address
 
@@ -115,7 +131,7 @@ free and the state can be asked for "as of" any date.
 ### First run
 
 - **HH-030** A ledger is *set up* once its household exists, has at least one
-  member, an address in effect today, a base currency (`HH-050`), and every
+  member of whom at least one is an adult (`HH-016`), an address in effect today, a base currency (`HH-050`), and every
   member has a tax residence in effect today. (Amended in #14 to require the
   base currency.)
 - **HH-031** When the user creates a new ledger, the app asks for the
@@ -193,7 +209,8 @@ free and the state can be asked for "as of" any date.
 
 ### Personal data
 
-- **HH-040** Names, birth dates and address lines are *personal data*. The
+- **HH-040** Names, birth dates, address lines and a member's kind
+  (`HH-016`) are *personal data*. The
   MCP server handles them under `LLM-007` and `LLM-008`. Country codes
   (address country, tax residence) are not personal data for this purpose.
 - **HH-041** Personal data never appears in logs, crash messages, replay
@@ -218,6 +235,13 @@ free and the state can be asked for "as of" any date.
   suggestion; the user picks (`HH-054`).
 
 ## Open questions
+
+- **Adults and dependents** (decided by the owner, 2026-11-30, release 0.0.1
+  question 1): a stored, required kind, suggested from age and always
+  confirmed; dependents may own accounts (`HH-016`, `HH-017`). Treating the
+  kind as personal data (`HH-040`) follows the conservative default for
+  anything about members; it only affects what the MCP server shares
+  without `--personal`, which is outside 0.0.1.
 
 - **Members leaving the household.** Death, separation or a child moving out:
   should there be `member.left` with an `effectiveFrom`, and what happens to

@@ -254,7 +254,8 @@
       "required": [
         "memberId",
         "fullName",
-        "birthDate"
+        "birthDate",
+        "kind"
       ],
       "properties": {
         "memberId": {
@@ -268,6 +269,13 @@
         },
         "birthDate": {
           "$ref": "#/$defs/calendarDate"
+        },
+        "kind": {
+          "enum": [
+            "adult",
+            "dependent"
+          ],
+          "description": "HH-016: adult or dependent, always confirmed by the user (HH-017). Never a legal capacity."
         }
       }
     },
@@ -290,6 +298,9 @@
         },
         "birthDate": {
           "$ref": "#/$defs/calendarDate"
+        },
+        "kind": {
+          "$ref": "#/$defs/member_added/properties/kind"
         }
       }
     },

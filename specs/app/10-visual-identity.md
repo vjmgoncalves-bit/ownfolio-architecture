@@ -103,6 +103,20 @@ fill, and chart animations, if any, last 250 ms or less.
   states, keyboard focus, chart lines and the logo. Primary actions use the
   primary (obsidian) fill; gains, losses and warnings keep their own colours.
 
+- **UI-011** Every platform's app icon is the OwnFolio logo (`UI-007`) on a
+  plain canvas-coloured square in the light theme's canvas colour, with no
+  text, gradient, shadow or extra decoration. Each platform gets its own
+  required sizes and shapes (Android adaptive icon with a separate
+  foreground and background, iOS and macOS masks, Windows and Linux icons,
+  the web favicon), made from one source drawing, and the logo keeps a
+  margin so no platform mask cuts it.
+- **UI-012** The splash (launch) screen shows only the logo, centred, on the
+  canvas colour of the theme the device is in (`UI-002`), and lasts no longer
+  than the app takes to start: it never adds a delay, a progress bar or
+  text. Platforms without a theme-aware launch screen use the light theme.
+
 ## Open questions
 
-- Platform app icons and the splash screen are not part of this spec yet.
+- Platform app icons and the splash screen: decided by the owner,
+  2026-11-30 (release 0.0.1 question 7), from the existing logo
+  (`UI-011`, `UI-012`).

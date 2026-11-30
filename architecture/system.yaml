@@ -123,6 +123,10 @@ components:
       - logical: PurchaseCountTable
         type: AWS::DynamoDB::Table
         notes: keyed by a hash of the purchase id
+    settings:
+      - name: accepted proof kinds
+        values: store test purchases only (TOK-014, release 0.0.1); production proofs only after a spec change
+        where: a parameter of the issuer's stack, read by the function at start; not a secret
     decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
 
   - id: token-redeemer
