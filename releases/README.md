@@ -27,3 +27,4 @@ After the tag:
 | Version | Status | Scope |
 | :--- | :--- | :--- |
 | [0.1.0](0.1.0.md) | signed off, tagged `spec-v0.1.0` | The app as it is, its look, household registration, adding bank accounts (Standard and Premium) |
+| [0.2.0](0.2.0.md) | draft | Desktop web first; Premium bank search free in a web beta |
