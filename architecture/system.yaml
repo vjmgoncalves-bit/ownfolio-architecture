@@ -125,14 +125,24 @@ components:
     resources:
       - logical: IssuerFunction
         type: AWS::Lambda::Function
+        physical: ownfolio-banks-tokens-issuer
+        stack: ownfolio-banks-tokens
         notes: behind a Lambda function URL; role has no CloudWatch Logs write
       - logical: PurchaseCountTable
         type: AWS::DynamoDB::Table
-        notes: keyed by a hash of the purchase id
+        physical: ownfolio-banks-tokens-purchase-counts
+        stack: ownfolio-banks-tokens
+        notes: partition key id (string), no sort key; TTL attribute expires (Unix seconds); provisioned 10 read and 10 write units, no auto scaling, no streams (banks TOK-006). Two kinds of row, each written only by one conditional update - a purchase's count, whose id begins with the HMAC of banks TOK-003 in hex or base64url (banks WO-0010), and one web beta row per UTC day, id web-beta#YYYY-MM-DD, holding only id, day, count and expires (the end of the following UTC day; banks TOK-016, WO-0018). Neither encoding has '#', so no purchase id can begin with web-beta#
     settings:
       - name: accepted proof kinds
-        values: store test purchases only (TOK-014, release 0.1.0); production proofs only after a spec change
-        where: a parameter of the issuer's stack, read by the function at start; not a secret
+        values: a list naming each kind at most once, store-test and web-beta (banks TOK-014, amended for release 0.2.0); empty by default, which accepts nothing; an unknown or repeated value accepts nothing; store-production is not a value until a spec change; store kinds are refused whatever the setting says until banks WO-0009
+        where: a parameter of the tokens stack, passed to the function's configuration as the kinds joined by ',' with no spaces (missing or empty is the empty list); read at start; not a secret; the web beta's off switch (banks TOK-018)
+      - name: web beta budget
+        values: B tokens per UTC month, an integer from 31 to 10,000, 3,100 at first; at most floor(B / 31) beta tokens per UTC day; missing or out of range turns the web beta off (banks TOK-016)
+        where: a parameter of the tokens stack, passed to the function's configuration as a decimal integer; read at start; not a secret (banks TOK-018)
+      - name: web origins
+        values: the same tokens stack setting as token-redeemer's (banks TOK-017)
+        where: applied to the issuer's function URL CORS configuration, not read by the code; not a secret
     decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
 
   - id: token-redeemer
@@ -240,14 +250,14 @@ interfaces:
   - id: ownfolio.banks.tokens.issuer.issue
     from: ownfolio.client.app
     to: ownfolio.banks.tokens.issuer
-    signature: POST {proof, tokenRequests[1..50]} -> {tokenResponses[]} (same order); 400 malformed or not the current key, 403 proof refused, 409 over quota ({remaining}); 429 or 5xx try later
+    signature: POST {proof, tokenRequests[1..50]} -> {tokenResponses[]} (same order); proof is a purchase proof or the web beta request, exactly {"kind":"web-beta"}, which carries 1 to 10 token requests; 400 malformed or not the current key, 403 proof refused (also the web beta request while the beta is off), 409 over quota ({remaining} - what the purchase has left this UTC month, or what is left of today's web beta budget); 429 or 5xx try later
     style: sync
-    idempotent: false   # each call counts against the purchase's monthly quota
+    idempotent: false   # each call counts against the purchase's monthly quota or the day's web beta budget
     batched: true
     cacheable: false
-    identifies_user: true   # the purchase proof only, allowed by TOK-008
-    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json]
-    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one
+    identifies_user: true   # the purchase proof only, allowed by TOK-008; the web beta request identifies no one and the issuer keeps no state about its caller (TOK-015)
+    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011, TOK-014, TOK-015, TOK-016, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json, banks factory/fixtures/tokens/web-beta.json]
+    note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code
 
   - id: ownfolio.banks.tokens.redeemer.redeem
     from: ownfolio.client.app
