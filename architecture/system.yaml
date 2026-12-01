@@ -121,18 +121,45 @@ components:
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
     status: planned
-    depends_on: [token-core]
+    depends_on: [token-core, bank-directory]   # the key file (getTokenKeys): it signs only with the current month's published key (banks WO-0010)
     resources:
       - logical: IssuerFunction
         type: AWS::Lambda::Function
         physical: ownfolio-banks-tokens-issuer
         stack: ownfolio-banks-tokens
-        notes: behind a Lambda function URL; role has no CloudWatch Logs write
+        notes: behind a Lambda function URL; reserved concurrency 10; timeout of at most 10 seconds, every read inside it bounded in time and size; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-006, WO-0010)
+      - logical: IssuerFunctionUrl
+        type: AWS::Lambda::Url
+        stack: ownfolio-banks-tokens
+        notes: auth type NONE; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200 (banks TOK-012, TOK-017); the URL is published as issuerUrl in /v1/token-keys.json
+      - logical: IssuerUrlPermission
+        type: AWS::Lambda::Permission
+        stack: ownfolio-banks-tokens
+        notes: lambda:InvokeFunctionUrl with FunctionUrlAuthType NONE; one of the only '*' principals allowed (banks TOK-012)
+      - logical: IssuerInvokeViaUrlPermission
+        type: AWS::Lambda::Permission
+        stack: ownfolio-banks-tokens
+        notes: lambda:InvokeFunction only through the function URL (banks TOK-012)
+      - logical: IssuerRole
+        type: AWS::IAM::Role
+        physical: ownfolio-banks-tokens-issuer
+        stack: ownfolio-banks-tokens-bootstrap
+        notes: applied by the owner; only dynamodb:UpdateItem on PurchaseCountTable and ssm:GetParameter on the issuer key parameters (named with '?' for the month, no '*'); ssm:GetParameter on the purchase HMAC secret is added only with banks WO-0009; no CloudWatch Logs, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013, WO-0010)
+      - logical: IssuerKeyParameters
+        type: SSM SecureString parameters (aws/ssm), standard tier
+        physical: /ownfolio-banks/tokens/issuer-keys/YYYY-MM   # one per UTC month
+        provisioned_by: token-rotation (banks TOK-010, WO-0012), the only writer
+        notes: the month's RSA 2048-bit issuer private key, PKCS#8 PEM, under 4 KB; the issuer reads the current month's at most once per execution environment, keeps it only if its public key is the month's key in /v1/token-keys.json, and never writes it anywhere but its memory (banks TOK-002, TOK-007, WO-0010)
+      - logical: PurchaseHmacSecretParameter
+        type: SSM SecureString parameter (aws/ssm), standard tier
+        physical: /ownfolio-banks/tokens/purchase-hmac-secret
+        provisioned_by: owner, once, by banks infra/README.md, before banks WO-0009 is applied (banks TOK-003, TOK-007)
+        notes: 32 random bytes, base64url; read only on the purchase path, which refuses every store proof until banks WO-0009, so it is neither created nor granted for the web beta. A replacement takes effect on the first day of a month, and the procedure then replaces the issuer's execution environments (a configuration update), because each reads the secret once (banks TOK-007, WO-0010)
       - logical: PurchaseCountTable
         type: AWS::DynamoDB::Table
         physical: ownfolio-banks-tokens-purchase-counts
         stack: ownfolio-banks-tokens
-        notes: partition key id (string), no sort key; TTL attribute expires (Unix seconds); provisioned 10 read and 10 write units, no auto scaling, no streams (banks TOK-006). Two kinds of row, each written only by one conditional update - a purchase's count, whose id begins with the HMAC of banks TOK-003 in hex or base64url (banks WO-0010), and one web beta row per UTC day, id web-beta#YYYY-MM-DD, holding only id, day, count and expires (the end of the following UTC day; banks TOK-016, WO-0018). Neither encoding has '#', so no purchase id can begin with web-beta#
+        notes: partition key id (string), no sort key; TTL attribute expires (Unix seconds); provisioned 10 read and 10 write units, no auto scaling, no streams (banks TOK-006). Two kinds of row, each written only by one conditional update - a purchase's count per UTC month, id <HMAC-SHA256 in 64 lower-case hex>#YYYY-MM, holding only id, month, count and expires (the end of the following UTC month; banks TOK-003, WO-0010), and one web beta row per UTC day, id web-beta#YYYY-MM-DD, holding only id, day, count and expires (the end of the following UTC day; banks TOK-016, WO-0018). Neither encoding has '#', so no purchase id can begin with web-beta#
     settings:
       - name: accepted proof kinds
         values: a list naming each kind at most once, store-test and web-beta (banks TOK-014, amended for release 0.2.0); empty by default, which accepts nothing; an unknown or repeated value accepts nothing; store-production is not a value until a spec change; store kinds are refused whatever the setting says until banks WO-0009
@@ -202,7 +229,7 @@ components:
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
     status: planned
     depends_on: [token-core]
-    notes: monthly schedule; makes the next issuer key, stores it in Parameter Store and writes /v1/token-keys.json; not reachable from the internet, no logs (banks TOK-010, TOK-005). Resources come with banks WO-0013's design.
+    notes: monthly schedule; makes the next issuer key, stores it in Parameter Store (token-issuer IssuerKeyParameters, /ownfolio-banks/tokens/issuer-keys/YYYY-MM, PKCS#8 PEM) and writes /v1/token-keys.json; not reachable from the internet, no logs (banks TOK-010, TOK-005). Resources come with banks WO-0013's design.
     decided_in: [banks ADR 0005, banks ADR 0011]
 
 # Contracts between components. `style`: sync (request/response the caller
@@ -236,7 +263,7 @@ interfaces:
     note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001)
 
   - id: ownfolio.banks.directory.v1.getTokenKeys
-    from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer]
+    from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer, ownfolio.banks.tokens.issuer]
     to: ownfolio.banks.directory
     signature: GET /v1/token-keys.json -> TokenKeys (issuerName, issuerUrl, redeemerUrl, keys[month, keyId, publicKey, notBefore])
     style: sync
@@ -245,7 +272,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
-    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer reads it through the distribution like any client, keeps a good copy for at most one hour, sends nothing from the call it serves and follows no redirect (banks WO-0011)
+    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds
 
   - id: ownfolio.banks.tokens.issuer.issue
     from: ownfolio.client.app
@@ -256,8 +283,8 @@ interfaces:
     batched: true
     cacheable: false
     identifies_user: true   # the purchase proof only, allowed by TOK-008; the web beta request identifies no one and the issuer keeps no state about its caller (TOK-015)
-    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011, TOK-014, TOK-015, TOK-016, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json, banks factory/fixtures/tokens/web-beta.json]
-    note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code
+    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011, TOK-014, TOK-015, TOK-016, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json, banks factory/fixtures/tokens/web-beta.json, banks factory/fixtures/tokens/quota.json]
+    note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and signs and counts nothing. The issuer signs only with the current UTC month's key as /v1/token-keys.json publishes it; a token request for any other key, or whose blinded message is not below that key's modulus, is malformed (400). Every check runs before the count, so a 400, 403 or 409 counts nothing; store proofs are refused (403) until banks WO-0009 whatever the accepted proof kinds say
 
   - id: ownfolio.banks.tokens.redeemer.redeem
     from: ownfolio.client.app
