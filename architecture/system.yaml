@@ -95,6 +95,12 @@ components:
       - logical: ErrorRateAlarm
         type: AWS::CloudWatch::Alarm
         notes: 5xx rate, emailed through SNS (OPS-008)
+      - logical: ShardsPublicKey
+        type: AWS::CloudFront::PublicKey
+        notes: global, as CloudFront is; its id is the key pair id the redeemer signs with (banks TOK-001, TOK-007, WO-0014)
+      - logical: ShardsKeyGroup
+        type: AWS::CloudFront::KeyGroup
+        notes: the trusted key group of the /v1/shards/* behaviour (banks TOK-001, WO-0014)
     decided_in: [app ADR 0009, banks ADR 0001, banks ADR 0004]
 
   - id: token-core
@@ -137,14 +143,44 @@ components:
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
     status: planned
-    depends_on: [token-core]
+    depends_on: [token-core, bank-directory]   # the key file (getTokenKeys) and the trusted key group
     resources:
       - logical: RedeemerFunction
         type: AWS::Lambda::Function
-        notes: behind a Lambda function URL; returns a 15-minute CloudFront signed policy; no logs
+        physical: ownfolio-banks-tokens-redeemer
+        stack: ownfolio-banks-tokens
+        notes: behind a Lambda function URL; returns a 15-minute CloudFront signed policy; reserved concurrency 10; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-006)
+      - logical: RedeemerFunctionUrl
+        type: AWS::Lambda::Url
+        stack: ownfolio-banks-tokens
+        notes: auth type NONE; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200 (banks TOK-012, TOK-017); the URL is published as redeemerUrl in /v1/token-keys.json
+      - logical: RedeemerUrlPermission
+        type: AWS::Lambda::Permission
+        stack: ownfolio-banks-tokens
+        notes: lambda:InvokeFunctionUrl with FunctionUrlAuthType NONE; one of the only '*' principals allowed (banks TOK-012)
+      - logical: RedeemerInvokeViaUrlPermission
+        type: AWS::Lambda::Permission
+        stack: ownfolio-banks-tokens
+        notes: lambda:InvokeFunction only through the function URL (banks TOK-012)
       - logical: SpentTokenTable
         type: AWS::DynamoDB::Table
-        notes: TTL past the issuer key's lifetime
+        physical: ownfolio-banks-tokens-spent
+        stack: ownfolio-banks-tokens
+        notes: partition key nonce (binary), TTL attribute expires, 62 days past the redemption; provisioned capacity, no auto scaling, no streams; written only by a conditional PutItem (banks TOK-004, TOK-006)
+      - logical: RedeemerRole
+        type: AWS::IAM::Role
+        physical: ownfolio-banks-tokens-redeemer
+        stack: ownfolio-banks-tokens-bootstrap
+        notes: applied by the owner; only dynamodb:PutItem on SpentTokenTable and ssm:GetParameter on the signing key parameter; no CloudWatch Logs, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013)
+      - logical: CloudFrontSigningKeyParameter
+        type: SSM SecureString parameter (aws/ssm)
+        physical: /ownfolio-banks/tokens/cloudfront-signing-key
+        provisioned_by: owner, once, by banks infra/README.md (CloudFormation cannot create a SecureString; banks TOK-007)
+        notes: the CloudFront signing private key; read by the redeemer at most once per execution environment; never in a template, stack parameter, output, environment variable or log
+    settings:
+      - name: web origins
+        values: the browser origins the function URL's CORS allows, each https:// and a host (port only if not 443), no path, no wildcard; empty allows none (banks TOK-017)
+        where: a parameter of the tokens stack, applied to the function URL's CORS configuration, not read by the code; not a secret
     decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
 
   - id: token-rotation
@@ -190,7 +226,7 @@ interfaces:
     note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001)
 
   - id: ownfolio.banks.directory.v1.getTokenKeys
-    from: ownfolio.client.app
+    from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer]
     to: ownfolio.banks.directory
     signature: GET /v1/token-keys.json -> TokenKeys (issuerName, issuerUrl, redeemerUrl, keys[month, keyId, publicKey, notBefore])
     style: sync
@@ -199,7 +235,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
-    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/
+    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer reads it through the distribution like any client, keeps a good copy for at most one hour, sends nothing from the call it serves and follows no redirect (banks WO-0011)
 
   - id: ownfolio.banks.tokens.issuer.issue
     from: ownfolio.client.app
@@ -222,8 +258,8 @@ interfaces:
     batched: false
     cacheable: false
     identifies_user: false
-    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-001, TOK-002, TOK-004), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/redeem.json]
-    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one
+    contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-001, TOK-002, TOK-004, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/redeem.json]
+    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and spends nothing
 
   - id: ownfolio.banks.generator.publish
     from: ownfolio.banks.generator
