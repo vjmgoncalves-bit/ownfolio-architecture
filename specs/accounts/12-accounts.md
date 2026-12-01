@@ -222,6 +222,21 @@ a bank the directory does not list).
   left, the issuer unreachable or a token refused, the bank field works as
   the Standard field (`ACCT-043`). Purchase proof goes to the issuer only,
   never to the directory service.
+- **ACCT-062** The desktop web build (release 0.2.0, draft) gets Premium
+  free while the bank directory service's web beta is on (the service's
+  `TOK-015` to `TOK-018`). It asks the issuer with the web beta request
+  instead of a purchase proof, with at most 10 token requests per call,
+  and otherwise follows `ACCT-038`: tokens ahead of need, at a random time
+  and never in the same minute as a search; each signature checked under
+  a key listed in `/v1/token-keys.json`; tokens kept only in the
+  browser's storage for the build's own origin, never in the ledger, a
+  backup or anything synced. Its requests to the issuer, the redeemer and
+  the service send no cookies or credentials and no referrer. When the
+  issuer refuses the web beta request (the beta is off, or today's budget
+  is spent), the bank field works as the Standard field (`ACCT-043`)
+  without an error, and the build asks again no sooner than the next UTC
+  day, at a random time in it, so its requests do not all arrive at
+  midnight. Only the web build sends the web beta request.
 
 ### Bank directory service (Premium)
 
