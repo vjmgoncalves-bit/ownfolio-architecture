@@ -1,6 +1,6 @@
 # 02 · Shards: the published contract
 
-**Status:** draft · **ADRs:** 0001 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1) · **Schemas:** `factory/schemas/shard.schema.json`, `factory/schemas/manifest.schema.json` · **Fixtures:** `factory/fixtures/shards/`
+**Status:** draft · **ADRs:** 0001 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1) · **Schemas:** `factory/schemas/shard.schema.json`, `factory/schemas/manifest.schema.json` · **Fixtures:** `factory/fixtures/shards/`
 
 ## Model
 

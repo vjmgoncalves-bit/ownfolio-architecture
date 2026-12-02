@@ -1,4 +1,4 @@
-# What the bank directory service repository (vjmgoncalves-bit/ownfolio-backend-banks)
+# What the bank directory service repository (vjmgoncalves-bit/ownfolio-bank-directory)
 # keeps a read-only copy of.
 # <path in this repository>  <path in the service repository>
 # A directory maps every file directly inside it. Read by bin/mirror.

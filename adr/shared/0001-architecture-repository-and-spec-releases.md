@@ -7,8 +7,8 @@
 OwnFolio's specs, schemas, ADRs and system model were spread over the
 product repositories: the app (`ownfolio`) held its specs, the shared system
 model (`architecture/system.yaml`) and the decisions that span repositories;
-the bank directory service (`ownfolio-backend-banks`) held its own specs,
-including the Premium token spec. A spec writer or architect working on a
+the bank directory service (`ownfolio-bank-directory`) held its own specs,
+including the Premium token spec. A Spec Writer or Software Architect working on a
 feature that touches both had to change both, and nothing said which state
 of the spec a given build was meant to satisfy. Rules were also being
 settled late, during builds and review rounds, which is the most expensive
@@ -18,8 +18,11 @@ place to settle them.
 
 1. **One repository, `ownfolio-architecture`, is the source of truth** for
    OwnFolio's specs, schemas (domain models and contracts), product ADRs and
-   the system model. Only the spec writer and the software architect write
-   there; the owner approves every PR. Every other role reads it.
+   the system model. Spec Writer and Software Architect write the canonical
+   architecture artifacts within their assigned paths; other roles read via
+   pinned spec tags unless a work order assigns a different scope. PRs
+   receive independent review, with Owner approval only when required by
+   reserved decisions or risk policy.
 2. **Spec releases are tags.** A meaningful iteration is released as
    `spec-vMAJOR.MINOR.PATCH`, starting with `spec-v0.1.0`. The tag freezes
    what that release must do. A change after a tag belongs to the next
@@ -40,7 +43,7 @@ place to settle them.
 
 ## Consequences
 
-- The spec writer and architect work on one checkout for cross-repository
+- The Spec Writer and Software Architect work on one checkout for cross-repository
   features, and design is reviewed once, before any build.
 - A build can always say which spec it implements, and a reviewer checks it
   against that tag, not against a moving target.

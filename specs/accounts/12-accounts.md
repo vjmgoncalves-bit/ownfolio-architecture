@@ -29,7 +29,7 @@ deposit account
 ```
 
 The bank is picked from the **bank directory service**, a separate OwnFolio
-project (`ownfolio-backend-banks`, ADR 0009) that publishes the list of EU
+project (`ownfolio-bank-directory`, ADR 0009) that publishes the list of EU
 banks with their logos. The app searches it as the user types and shows each
 bank's icon so the user can tell banks with similar names apart. The app
 bundles no bank list. To keep what the user types private, the app downloads
@@ -394,7 +394,7 @@ The fixtures are written with WO-0017 and WO-0018.
   the bank; the service's logo notice says so.
 - **The directory is a service** (decided by the human, 2026-11-27, issue
   #30): the app gets the bank list and logos from an OwnFolio-operated
-  service on AWS (`ownfolio-backend-banks`) instead of bundling them. The
+  service on AWS (`ownfolio-bank-directory`) instead of bundling them. The
   privacy design (two-letter static shards, opt-in, logos saved into the
   ledger) is ADR 0009.
 

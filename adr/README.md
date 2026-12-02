@@ -2,7 +2,13 @@
 
 One file per decision, `NNNN-title.md`. Status: `proposed`, `accepted`,
 `superseded by …`. An accepted ADR is not edited except to mark it
-superseded. Only the software architect writes here; the owner approves.
+superseded. The Software Architect writes ADRs here. Changes are proposed by
+PR and independently reviewed; Owner approval applies only when required by
+the risk policy. Spec-release sign-off and tag creation are separate and
+defined in [`../releases/README.md`](../releases/README.md). Role authority is
+defined in the organization's
+[Design Division contract](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/divisions/design.md)
+and [review policy](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/REVIEW.md).
 
 | Folder | What | Numbering |
 | :--- | :--- | :--- |

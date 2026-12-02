@@ -1,6 +1,6 @@
 # 0005 · Premium access with anonymous tokens and short-lived signed URLs
 
-**Status:** proposed · **Date:** 2026-11-27, revised 2026-11-30 · **Spec:** `05-premium-tokens.md` · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/7)
+**Status:** proposed · **Date:** 2026-11-27, revised 2026-11-30 · **Spec:** `05-premium-tokens.md` · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/7)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # 0011 · The token functions are TypeScript on the Node.js managed Lambda runtime
 
-**Status:** accepted (owner, 2026-11-30) · **Date:** 2026-11-30 · **Spec:** `05-premium-tokens.md` · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/7) · **Work orders:** WO-0008 to WO-0013
+**Status:** accepted (owner, 2026-11-30) · **Date:** 2026-11-30 · **Spec:** `05-premium-tokens.md` · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/7) · **Work orders:** WO-0008 to WO-0013
 
 ## Context
 
@@ -108,7 +108,7 @@ Two findings shaped the choice:
 - **Rust on `provided.al2023`.** The fastest and smallest at run time, with
   AWS's runtime and SDK and a maintained RFC 9474 crate, but the largest
   toolchain and dependency tree to review, and the slowest builds for the
-  factory's builders and reviewers.
+  factory's Software Developers and reviewers.
 - **Python, managed runtime.** The AWS SDK is in the runtime, but the
   `cryptography` package has no raw RSA private-key operation and there is
   no maintained RFC 9474 library, so `BlindSign` would be Python's `pow`,
@@ -127,9 +127,9 @@ Two findings shaped the choice:
   milliseconds, inside the app's 5-second budget (`ACCT-043`). WO-0013
   picks the memory size.
 - The repository gains a second toolchain: CI and `tool/check.dart` need
-  Node.js 24 (pinned in CI), and the builders, the code reviewer and the
-  security reviewer read TypeScript. The owner updates the engineer,
-  builder and reviewer instructions in `.claude/agents/` (which name Dart
+  Node.js 24 (pinned in CI), and the Software Developers, the code reviewer and the
+  security reviewer read TypeScript. The owner updates the Engineer,
+  Software Developer and reviewer instructions in `.claude/agents/` (which name Dart
   and `pubspec.lock`) when accepting this ADR. The dependency scan
   (`osv-scanner`, recursive) already reads `package-lock.json`.
 - The runtime's bundled AWS SDK can change under the functions when AWS

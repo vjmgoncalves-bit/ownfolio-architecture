@@ -1,6 +1,6 @@
 # 00 · The service and what it may learn
 
-**Status:** draft · **ADRs:** 0001 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1)
+**Status:** draft · **ADRs:** 0001 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1)
 
 ## Purpose
 

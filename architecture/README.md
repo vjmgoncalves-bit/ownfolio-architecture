@@ -12,19 +12,21 @@ repository reads it from here.
 | :--- | :--- |
 | [`system.yaml`](system.yaml) | Every component with its fully qualified name, its repository, where it runs, and the AWS resources it is allocated to; and every interface between components, with its signature and properties (sync or async, idempotent, batched, cacheable, whether it identifies the user). |
 
-The **software architect** (its agent file is the app repository's
-`.claude/agents/architect.md`) is the only role that changes this folder.
-Every change goes through a PR in this repository, which the owner approves.
+The **Software Architect** maintains this folder, within the role scope in
+the organization's [Design Division contract](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/divisions/design.md).
+Every change is proposed by PR and independently reviewed under the
+organization's [review policy](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/REVIEW.md);
+Owner approval is required only when reserved by the applicable risk policy.
 
 ## How it is used
 
-1. **Design.** After the spec writer, the architect reads the spec and work
+1. **Design.** After the Spec Writer, the Software Architect reads the spec and work
    order, updates `system.yaml` when a component or resource is added, moved
    or removed, specifies the interfaces between components, and writes the
    work order's **Design** section: the components touched, the resources
    they use, the interfaces, and the **activities** (one per repository)
    needed to reach the goal. Activities are technology agnostic; each
-   repository's engineer turns them into code-level tasks. An activity for another repository
+   repository's Software Engineer turns them into code-level tasks. An activity for another repository
    becomes an issue labelled `factory` there.
 2. **Verify.** `architect verify` compares every `deployed` component with
    what is actually running (for AWS, the CloudFormation stacks and their

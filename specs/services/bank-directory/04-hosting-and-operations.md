@@ -1,6 +1,6 @@
 # 04 · Hosting and operations
 
-**Status:** draft · **ADRs:** 0001, 0003 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1)
+**Status:** draft · **ADRs:** 0001, 0003 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1)
 
 ## Model
 

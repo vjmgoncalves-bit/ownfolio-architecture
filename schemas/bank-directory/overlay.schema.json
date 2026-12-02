@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/overlay.schema.json",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/factory/schemas/overlay.schema.json",
   "title": "curated overlay of one country (data/overlay/<CC>.json)",
   "description": "A top-level array of lines. Each line names one directoryId and can set a display name, add aliases, attach a logo, hide the entry, or (for an overlay: id) add an entry no register lists (DIR-005). Institutions only: no field names a person (DIR-010). The only free text is hide and note. The generator checks the same rules in Dart and reports each problem with its file and line; a test shows the two agree.",
   "type": "array",
