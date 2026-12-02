@@ -25,7 +25,7 @@ pure Dart packages with the app, so figures match the app exactly.
   explicitly enables them.
 - **LLM-006** The server logs which tools were called, with which arguments,
   to a local file the user can read. It never makes outbound network calls.
-- **LLM-007** Personal data (`HH-040`: names, birth dates, address lines) is
+- **LLM-007** Personal data (`HH-040`: names, birth dates, the address except its country) is
   excluded from every output unless the user starts the server with
   `--personal`, independently of the redaction level. Without it:
   - members are labelled `Member 1`, `Member 2`, ... in `memberId` order, and
@@ -37,7 +37,9 @@ pure Dart packages with the app, so figures match the app exactly.
   included, so the LLM can still relate owners to assets and reason about
   jurisdictions. The tool call log (`LLM-006`) never contains personal data.
 - **LLM-008** With `--personal`, outputs include `fullName`, `preferredName`,
-  `birthDate` and the full address as stored, plus the age. A member's label
+  `birthDate` and the address as the projection holds it (`country`,
+  `postalCode`, `locality`, `region`, never the old `lines`, `HH-027`), plus
+  the age. A member's label
   is the `preferredName`, or the `fullName` without one, and the household's
   label is its name. The household tool
   output validates against `schemas/mcp/household.output.schema.json` in both

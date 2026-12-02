@@ -144,32 +144,22 @@
                     {
                       "type": "object",
                       "required": [
-                        "lines",
-                        "locality",
                         "country"
                       ],
                       "additionalProperties": false,
                       "properties": {
-                        "lines": {
-                          "type": "array",
-                          "minItems": 1,
-                          "maxItems": 3,
-                          "items": {
-                            "type": "string"
-                          }
+                        "country": {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2}$"
+                        },
+                        "postalCode": {
+                          "type": "string"
                         },
                         "locality": {
                           "type": "string"
                         },
                         "region": {
                           "type": "string"
-                        },
-                        "postalCode": {
-                          "type": "string"
-                        },
-                        "country": {
-                          "type": "string",
-                          "pattern": "^[A-Z]{2}$"
                         }
                       }
                     }
