@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/sources-manifest.schema.json",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/factory/schemas/sources-manifest.schema.json",
   "title": "register sources of a build (data/sources/manifest.json)",
   "description": "For the build that is published, each source's URL, retrieval date, SHA-256 and row counts (DIR-008), and the entries per country, so the build can be reproduced from the raw files attached to its GitHub release. Not published to the CDN; the published manifest is manifest.schema.json. Sources are sorted by id and the file has no timestamp other than the retrieval dates (SHARD-008).",
   "type": "object",

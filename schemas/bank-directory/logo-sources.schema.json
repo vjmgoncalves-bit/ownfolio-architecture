@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/logo-sources.schema.json",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/factory/schemas/logo-sources.schema.json",
   "title": "where each logo master came from (data/logos/sources.json)",
   "description": "One record per master in data/logos/ (LOGO-002): its source page (the bank's own website, press or brand page, or a Wikimedia Commons file page, never a logo API or a search engine; the reviewers check that), the retrieval date, who added it and the pull request. The generator checks the same rules in Dart, and also that each date exists, and reports each problem with its line; a test shows the two agree. Not published to the CDN.",
   "type": "array",

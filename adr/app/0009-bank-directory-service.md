@@ -12,7 +12,7 @@ people use most. The list changes: banks merge, rename and close.
 The project owner decided that the app should get this list from a service
 instead of bundling it, so the app stays small and the list can be updated
 without an app release. The service runs on AWS, preferably within free tier,
-in its own repository (`ownfolio-backend-banks`) built with the same factory.
+in its own repository (`ownfolio-bank-directory`) built with the same factory.
 
 This is the first OwnFolio-operated server. `CORE-001` forbids any such server
 receiving ledger data, and `CORE-005` makes every network access opt-in,

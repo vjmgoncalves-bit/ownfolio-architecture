@@ -1,6 +1,6 @@
 # 05 · Premium access with anonymous tokens
 
-**Status:** draft · **ADRs:** 0005, 0009, 0010 · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/7) · **Schemas:** `factory/schemas/token-keys.schema.json` (planned, WO-0016) · **Fixtures:** `factory/fixtures/tokens/` (planned) · **Work orders:** WO-0008 to WO-0018
+**Status:** draft · **ADRs:** 0005, 0009, 0010 · **Issue:** [#7](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/7) · **Schemas:** `factory/schemas/token-keys.schema.json` (planned, WO-0016) · **Fixtures:** `factory/fixtures/tokens/` (planned) · **Work orders:** WO-0008 to WO-0018
 
 ## Model
 
@@ -302,7 +302,7 @@ Fixtures live in `factory/fixtures/tokens/` with ids `tokens/<name>`, and
 validate against `factory/schemas/fixture.schema.json`. None is written yet:
 the RFC test vectors could not be fetched from this session
 (`www.rfc-editor.org` was refused by the network policy), and the others
-need test keys the builder generates. `verified` stays `false` until a human
+need test keys the Software Developer generates. `verified` stays `false` until a human
 has compared the values with their source.
 
 | Fixture | Covers | Cases | Source of expected values | Work order |
@@ -311,8 +311,8 @@ has compared the values with their source.
 | `factory/fixtures/tokens/redeem.json` | `TOK-002`, `TOK-004` | Under the RFC 9578 test key, with a given "now": a valid token; one signature bit flipped; an unknown key id; a key two months old; a token for another challenge; the same token a second time; wrong length, wrong token type, extra fields. Each with the expected answer (accepted, refused or malformed) | Derived from the RFC token by the rules' definitions; each change named in the case | WO-0017 (verification), WO-0011 (spent table) |
 | `factory/fixtures/tokens/token-keys.json` | `TOK-009` | A valid file (previous, current, next key), one with a key id that does not match its key, one with a missing current key, one with an unknown field | The schema and RFC 9578's key encoding, keys from the RFC test vector | WO-0016 |
 | `factory/fixtures/tokens/quota.json` | `TOK-003` | Starting counts and requests: 50 then 10 accepted, then 1 refused with 0 left; 51 or 0 requests malformed; 59 used and 2 asked refused with 1 left and nothing counted; the last second of a month and the first of the next (UTC); TTL of a row | The definition in `TOK-003` | WO-0010 |
-| `factory/fixtures/tokens/signed-url-policy.json` | `TOK-001` | Given "now" and a host: the exact custom policy text and its expiry (rounding at 00, 59 and 60 seconds), and the signature under a test RSA key | The CloudFront Developer Guide's custom policy format; the signature computed independently with `openssl` by the builder, command in `source` | WO-0011 |
-| `factory/fixtures/tokens/purchase-proofs.json` | `TOK-011` | App Store: a valid JWS; wrong bundle id; wrong product; revoked; expired subscription; a chain to another root; a bad signature; a sandbox transaction. Google Play: API answers for purchased, pending, cancelled, refunded, active and expired subscriptions. Each with accepted or refused and the purchase id | Field names from Apple's App Store Server documentation (JWSTransaction) and the Google Play Developer API reference; test certificates and JWS made by the builder with a test root (never a real purchase or a real key) | WO-0009 |
+| `factory/fixtures/tokens/signed-url-policy.json` | `TOK-001` | Given "now" and a host: the exact custom policy text and its expiry (rounding at 00, 59 and 60 seconds), and the signature under a test RSA key | The CloudFront Developer Guide's custom policy format; the signature computed independently with `openssl` by the Software Developer, command in `source` | WO-0011 |
+| `factory/fixtures/tokens/purchase-proofs.json` | `TOK-011` | App Store: a valid JWS; wrong bundle id; wrong product; revoked; expired subscription; a chain to another root; a bad signature; a sandbox transaction. Google Play: API answers for purchased, pending, cancelled, refunded, active and expired subscriptions. Each with accepted or refused and the purchase id | Field names from Apple's App Store Server documentation (JWSTransaction) and the Google Play Developer API reference; test certificates and JWS made by the Software Developer with a test root (never a real purchase or a real key) | WO-0009 |
 | `factory/fixtures/tokens/web-beta.json` | `TOK-014`, `TOK-015`, `TOK-016` | With the setting `[]`, `["web-beta"]`, `["store-test"]` and `["web-beta", "nonsense"]`: `{"kind":"web-beta"}` accepted or refused; a beta proof with an extra field, 0 and 11 token requests: malformed. With `B` = 3,100 (100 a day): 90 used and 10 asked accepted (count 100); then 1 asked refused with 0 left; 95 used and 10 asked refused with 5 left and nothing counted; the last second of a UTC day and the first of the next; the last day of a 28-day and a 31-day month; `B` of 30, 10,001 and missing (beta off); the row's key, attributes and TTL. Each with the expected answer and count | The definitions in `TOK-014` to `TOK-016` (numbers decided by the owner, 2026-12-01). Written by WO-0018 before the code | WO-0018 |
 
 Rules covered by tests rather than fixtures: `TOK-017` (the function URLs'

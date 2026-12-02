@@ -1,6 +1,6 @@
 # 03 · Logos
 
-**Status:** draft · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1)
+**Status:** draft · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1)
 
 ## Model
 

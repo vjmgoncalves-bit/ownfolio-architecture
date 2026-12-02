@@ -1,6 +1,6 @@
 # 01 · Directory data: sources, merging and refresh
 
-**Status:** draft · **ADRs:** 0002 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1)
+**Status:** draft · **ADRs:** 0002 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1)
 
 ## Model
 
