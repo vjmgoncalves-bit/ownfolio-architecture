@@ -168,19 +168,15 @@
     "address": {
       "type": "object",
       "required": [
-        "lines",
-        "locality",
         "country"
       ],
       "additionalProperties": false,
       "properties": {
-        "lines": {
-          "type": "array",
-          "minItems": 1,
-          "maxItems": 3,
-          "items": {
-            "$ref": "#/$defs/text"
-          }
+        "country": {
+          "$ref": "#/$defs/country"
+        },
+        "postalCode": {
+          "$ref": "#/$defs/text"
         },
         "locality": {
           "$ref": "#/$defs/text"
@@ -188,13 +184,17 @@
         "region": {
           "$ref": "#/$defs/text"
         },
-        "postalCode": {
-          "$ref": "#/$defs/text"
-        },
-        "country": {
-          "$ref": "#/$defs/country"
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "description": "Written before #63 only (HH-027). Never written by the app; dropped by the projection."
         }
-      }
+      },
+      "description": "Household address (HH-020): country and postal code, with an optional place (locality, region). The postal code is required when the country has a postal code table (HH-020, HH-060); that is checked in code. `lines` and an address without `postalCode` only appear in events written before #63 and stay valid on replay (HH-027); the app never writes `lines`."
     },
     "household_created": {
       "type": "object",
