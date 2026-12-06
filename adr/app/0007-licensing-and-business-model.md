@@ -69,3 +69,23 @@ JSON form, read from
   and regenerates the tables.
 - `ownfolio_core` keeps its own English country table (MIT
   `i18n-iso-countries` data) for logs and tests.
+
+## Third-party data: GeoNames postal codes (2026-12-06)
+
+The postal code table that suggests places for a household address
+(spec 09, `HH-060`; app `WO-0023`) is generated from the **GeoNames postal
+code dump** (`https://download.geonames.org/export/zip/`), one file per
+covered country, from one pinned download.
+
+- **Licence:** Creative Commons Attribution 4.0 (SPDX `CC-BY-4.0`). It
+  allows use, copying, modification and distribution, including in
+  commercial and closed builds, as long as GeoNames is credited, the
+  licence is linked and changes are indicated. It is not one of MIT, BSD or
+  Apache-2.0, so it needed an explicit decision: the owner approved it on
+  2026-12-06 (app issue #63, spec 09 Decisions).
+- **Where:** the generated files and the licence notice live in the app
+  repository next to the data; the app credits GeoNames in Settings, About.
+- **Not a runtime service:** native builds bundle the files; the web build
+  loads one country's file from its own origin (`HH-061`). GeoNames' own
+  servers are never contacted at runtime. Updating the data is a reviewed
+  PR that changes the pinned download and regenerates the files.
