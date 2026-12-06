@@ -88,7 +88,7 @@ components:
     resources:
       - logical: ShardBucket
         type: AWS::S3::Bucket
-        notes: private, eu-central-1, origin for CloudFront only
+        notes: private, eu-central-1, origin for CloudFront only; v1/token-keys.json in it is written only by token-rotation (putTokenKeys), never by the publish workflow, whose deploy role cannot write that path (banks TOK-009, TOK-010, WO-0012)
       - logical: Distribution
         type: AWS::CloudFront::Distribution
         notes: access logs off, query strings out of cache key and origin request; shards need a signed URL, manifest public
@@ -149,7 +149,7 @@ components:
         type: SSM SecureString parameters (aws/ssm), standard tier
         physical: /ownfolio-banks/tokens/issuer-keys/YYYY-MM   # one per UTC month
         provisioned_by: token-rotation (banks TOK-010, WO-0012), the only writer
-        notes: the month's RSA 2048-bit issuer private key, PKCS#8 PEM, under 4 KB; the issuer reads the current month's at most once per execution environment, keeps it only if its public key is the month's key in /v1/token-keys.json, and never writes it anywhere but its memory (banks TOK-002, TOK-007, WO-0010)
+        notes: the month's RSA 2048-bit issuer private key (rsaEncryption, exponent 65537), unencrypted PKCS#8 PEM, under 4 KB; created only by token-rotation, create-only (never overwritten), before the key file lists it, and deleted by it once older than the previous month, after the file stops listing it; no tags (banks WO-0012). The issuer reads the current month's at most once per execution environment, keeps it only if its public key is the month's key in /v1/token-keys.json, and never writes it anywhere but its memory (banks TOK-002, TOK-007, WO-0010)
       - logical: PurchaseHmacSecretParameter
         type: SSM SecureString parameter (aws/ssm), standard tier
         physical: /ownfolio-banks/tokens/purchase-hmac-secret
@@ -228,8 +228,34 @@ components:
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
     status: planned
-    depends_on: [token-core]
-    notes: monthly schedule; makes the next issuer key, stores it in Parameter Store (token-issuer IssuerKeyParameters, /ownfolio-banks/tokens/issuer-keys/YYYY-MM, PKCS#8 PEM) and writes /v1/token-keys.json; not reachable from the internet, no logs (banks TOK-010, TOK-005). Resources come with banks WO-0013's design.
+    depends_on: [token-core, bank-directory, token-issuer]   # writes the key file (putTokenKeys) and the issuer's key parameters, and publishes the issuer's and the redeemer's URLs
+    notes: started by its schedule on the 20th at 00:00 UTC, or by the IT admin by hand; reads nothing from the event and keeps nothing between runs. One run - list the issuer key parameters and read the published key file from the bucket; refuse (writing nothing) if a parameter's public key differs from the file's key for that month or the published issuerName differs from the setting; create the next month's key if it has no parameter, and the current month's only if it has neither a parameter nor a published entry (a published current or previous key is never replaced); write the file (previous, current, next) conditionally on the copy it read; then delete parameters older than the previous month. Every AWS call bounded in time and attempts, every read in size; it is not reachable from the internet and writes no logs; a failure is only the function's Errors metric, its error naming a step, never a value (banks TOK-005, TOK-007, TOK-009, TOK-010, WO-0012)
+    resources:
+      - logical: RotationFunction
+        type: AWS::Lambda::Function
+        physical: ownfolio-banks-tokens-rotation
+        stack: ownfolio-banks-tokens
+        notes: no function URL and no permission for any principal but the schedule; timeout 60 seconds; 256 MB; no reserved concurrency (two overlapping runs are safe, see putTokenKeys); asynchronous invocation with at most 2 retries; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-010, WO-0012, WO-0013)
+      - logical: RotationSchedule
+        type: AWS::Scheduler::Schedule
+        stack: ownfolio-banks-tokens
+        notes: cron(0 0 20 * ? *) in UTC, flexible time window off, target RotationFunction, empty input (banks TOK-010, WO-0013)
+      - logical: RotationRole
+        type: AWS::IAM::Role
+        physical: ownfolio-banks-tokens-rotation
+        stack: ownfolio-banks-tokens-bootstrap
+        notes: applied by the owner; exactly ssm:GetParametersByPath on the path /ownfolio-banks/tokens/issuer-keys, ssm:PutParameter and ssm:DeleteParameter on the issuer key parameters (named with '?' for the month), and s3:GetObject and s3:PutObject on the shard bucket's v1/token-keys.json; nothing else - no ssm:AddTagsToResource, no s3:ListBucket, no CloudWatch Logs or KMS statement (aws/ssm's key policy allows use through Parameter Store) (banks TOK-005, TOK-007, TOK-010, TOK-013, OPS-007, WO-0012)
+      - logical: RotationSchedulerRole
+        type: AWS::IAM::Role
+        stack: ownfolio-banks-tokens-bootstrap
+        notes: applied by the owner; assumed only by scheduler.amazonaws.com; exactly lambda:InvokeFunction on RotationFunction (banks TOK-010, TOK-013, WO-0013)
+    settings:
+      - name: issuer name
+        values: the issuerName of the fixed TokenChallenge (banks TOK-002, TOK-009), a lower-case host name; never changes once published, as every token's challenge carries it (the run refuses a value that differs from the published file's); which name is an open question for the owner (banks WO-0012)
+        where: the function's configuration, set by the tokens stack; not a secret
+      - name: issuer and redeemer URLs
+        values: the two function URLs of the tokens stack, published as issuerUrl and redeemerUrl (banks TOK-009)
+        where: the function's configuration, set by the tokens stack from the function URLs; not a secret; a change reaches the file at the next run, which the IT admin starts by hand after such a change
     decided_in: [banks ADR 0005, banks ADR 0011]
 
 # Contracts between components. `style`: sync (request/response the caller
@@ -272,7 +298,19 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
-    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds
+    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds. Freshness - written only by token-rotation (putTokenKeys) with Cache-Control max-age=300, so CloudFront and browsers keep a copy at most 5 minutes and the functions at most 1 hour more; the next month's key is listed from the 20th, about 9 to 12 days before it signs, and a month's key stays listed until the 20th of the second month after it, past the end of the following month, the last in which its tokens are accepted (banks TOK-002, TOK-010, WO-0012)
+
+  - id: ownfolio.banks.directory.v1.putTokenKeys
+    from: ownfolio.banks.tokens.rotation
+    to: ownfolio.banks.directory
+    signature: read v1/token-keys.json from the bucket (at most 16 KiB; a missing or unreadable object is "unseen", as the role has no s3:ListBucket), then write TokenKeys there only if it differs, conditionally - If-Match the version read, or If-None-Match * when unseen - with Content-Type application/json and Cache-Control max-age=300; a failed condition writes nothing
+    style: sync
+    idempotent: true    # the same keys give the same bytes, and identical bytes are not written again
+    batched: false
+    cacheable: false
+    identifies_user: false
+    contract: [banks spec 05 (TOK-002, TOK-009, TOK-010), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
+    note: the only writer of the file. Ordering towards the issuer key parameters keeps the issuer safe on any partial failure - a key's parameter is created before the file lists it, a listed current or previous key is never replaced, and old parameters are deleted only after the file is written - so a run that stops half way leaves at worst a key not yet published (the issuer answers try later for that month until a run succeeds), never a published key without its private key or a signing key clients cannot verify (banks WO-0012). No CloudFront invalidation
 
   - id: ownfolio.banks.tokens.issuer.issue
     from: ownfolio.client.app
