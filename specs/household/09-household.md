@@ -245,9 +245,11 @@ free and the state can be asked for "as of" any date.
   pinned download of the GeoNames postal code dump (CC BY 4.0), with its
   licence notice, and changed only through a reviewed PR, like the country
   table (`HH-054`). The app credits GeoNames in Settings, About. It covers
-  the 27 EU countries, `IS`, `LI`, `NO`, `CH` and `GB` (for `GB`, only the
-  outward part of the code, for example `SW1A`, as the main dump has it);
-  more countries are added on request.
+  the 27 EU countries except Greece, plus `IS`, `LI`, `NO`, `CH` and `GB`
+  (for `GB`, only the outward part of the code, for example `SW1A`, as the
+  main dump has it); more countries are added on request. GeoNames publishes
+  no postal codes for Greece, so `GR` has no table: its postal code is
+  optional and gets no suggestions (`HH-020`, `HH-063`).
 - **HH-061** Looking up a postal code happens entirely on the device. A
   postal code, or any part of one the user typed, is never sent anywhere. The
   native builds bundle the whole table. The web build may load one country's
@@ -316,8 +318,16 @@ free and the state can be asked for "as of" any date.
   6. The postal code, locality and region are personal data: without
      `--personal` the MCP server gives only the country (`HH-040`,
      `LLM-007`).
-  7. Region names are shown as GeoNames writes them, in the local language
-     (`Bayern`, not `Bavaria`) (`HH-062`).
+  7. Region names are shown as GeoNames writes them (`HH-062`). (Corrected
+     2026-12-06: the example here said GeoNames writes them in the local
+     language, `Bayern`; the pinned dump in fact mixes forms, for example
+     `Bavaria` and `Nordrhein-Westfalen`. The rule, as the source writes
+     them, is unchanged.)
+- **Greece** (decided by the owner, 2026-12-06, issue #63, PR
+  vjmgoncalves-bit/ownfolio-app#65). GeoNames has no postal code file for
+  Greece. Greek addresses keep an optional postal code with no suggestions,
+  like any country without a table; no other source is added for now
+  (`HH-060`).
 
 ## Open questions
 
