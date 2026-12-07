@@ -54,9 +54,14 @@ GitHub Actions (main) ──OIDC──▶ deploy role ──▶ S3 bucket (priva
   (ADR 0004). The bucket and every stored copy of the directory stay in
   `eu-central-1`.
 - **OPS-008** Besides the budget alarms (`OPS-002`), the account has AWS Free
-  Tier usage alerts turned on, and the stack has one CloudWatch alarm on the
-  distribution's 5xx error rate (above 5% for 15 minutes) that emails the
-  owner through SNS. Both stay within the always-free allowances (ADR 0004).
+  Tier usage alerts turned on, and the service has exactly two CloudWatch
+  alarms, each emailing the owner through SNS: one on the distribution's
+  5xx error rate (above 5% for 15 minutes) in `infra/monitoring.yaml`
+  (`OPS-001`), and one on the token rotation function's errors in the
+  tokens stack (`TOK-010`). Together they use 2 of CloudWatch's 10
+  always-free alarms, and everything here stays within the always-free
+  allowances (ADR 0004) (amended for release 0.2.0; it was one alarm, on
+  the 5xx rate; decided by the owner, 2026-12-07).
 
 ## Decisions
 
@@ -83,6 +88,10 @@ GitHub Actions (main) ──OIDC──▶ deploy role ──▶ S3 bucket (priva
   documented `include_claim_keys` `repo`, `context` and `job_workflow_ref`;
   the `publish` environment's `main`-only deployment branch rule is a second
   lock (`OPS-005`).
+- (decided by the owner, 2026-12-07, issue #7: "Yes, add the alarm"): a
+  second CloudWatch alarm, on the token rotation function's errors, in the
+  tokens stack in `eu-central-1`; with the 5xx alarm it uses 2 of
+  CloudWatch's 10 always-free alarms (`OPS-008`, `TOK-010`).
 
 ## Open questions
 
