@@ -23,6 +23,29 @@ aws:
   region: eu-central-1          # banks OPS-001: data and stored copies stay in this region
   provisioning: cloudformation  # banks ADR 0003: infra/template.yaml + infra/bootstrap.yaml
   ci_access: github-oidc        # banks OPS-005: one narrow deploy role, no long-lived keys
+  # Every stack of the banks repository, its template, region and who applies
+  # it (banks ADR 0009, ADR 0010, TOK-013). `architect verify` reads these.
+  stacks:
+    - name: ownfolio-banks
+      template: infra/template.yaml
+      region: eu-central-1
+      applied_by: IT admin
+    - name: ownfolio-banks-monitoring
+      template: infra/monitoring.yaml
+      region: us-east-1
+      applied_by: IT admin
+    - name: ownfolio-banks-bootstrap
+      template: infra/bootstrap.yaml
+      region: eu-central-1
+      applied_by: owner
+    - name: ownfolio-banks-tokens-bootstrap
+      template: infra/tokens-bootstrap.yaml
+      region: eu-central-1
+      applied_by: owner    # IAM only: the four token roles (banks WO-0013)
+    - name: ownfolio-banks-tokens
+      template: infra/tokens.yaml
+      region: eu-central-1
+      applied_by: IT admin # after the tokens bootstrap and the service stack with banks WO-0014 (banks WO-0013)
 
 components:
   - id: core
@@ -95,7 +118,12 @@ components:
         notes: access logs off, query strings out of cache key and origin request; shards need a signed URL, manifest public
       - logical: ErrorRateAlarm
         type: AWS::CloudWatch::Alarm
+        stack: ownfolio-banks-monitoring
         notes: 5xx rate, emailed through SNS (OPS-008)
+      - logical: CostBudget
+        type: AWS::Budgets::Budget
+        stack: ownfolio-banks
+        notes: the account's forecast monthly cost, emailing the owner at USD 1 and USD 5 (OPS-002); no cost filter, so it also covers the token functions, DynamoDB (where a failed conditional write still uses capacity), Parameter Store, KMS, Scheduler and the code bucket (banks WO-0010, WO-0013)
       - logical: ShardsPublicKey
         type: AWS::CloudFront::PublicKey
         notes: global, as CloudFront is; its id is the key pair id the redeemer signs with (banks TOK-001, TOK-007, WO-0014)
@@ -114,6 +142,21 @@ components:
     notes: token formats, fixed challenge, key file, blind signing and token verification; no AWS code, no network, no clock (banks WO-0008)
     decided_in: [banks ADR 0005, banks ADR 0011]
 
+  - id: token-code
+    fqn: ownfolio.banks.tokens.code
+    repo: banks
+    kind: deployment storage
+    runs_on: aws
+    status: planned
+    notes: holds the token functions' code package, one deterministic zip of the compiled functions/ code (no tests, no dependencies, no source) that all three functions run, each with its own handler; the IT admin builds it from the merged commit with the pinned toolchain, checks its SHA-256 against the one CI prints for the same commit, and uploads it as functions/<sha256>.zip; CloudFormation gives the key's hash to the functions, so a new package is a new key and an update. No function reads it at run time and no function role names it (banks TOK-013, ADR 0011, WO-0013)
+    resources:
+      - logical: FunctionsCodeBucket
+        type: AWS::S3::Bucket
+        physical: ownfolio-banks-tokens-code-<account id>   # AWS::AccountId at apply time; never written here
+        stack: ownfolio-banks-tokens
+        notes: private, eu-central-1, Block Public Access on, bucket owner enforced, SSE-S3; no bucket policy, versioning, lifecycle, logging, notification, replication, inventory or metrics configuration; written only by the IT admin (its permission set, app ops/aws), read only by CloudFormation's execution role when it creates or updates a function (banks TOK-013, SVC-003, OPS-007, WO-0013)
+    decided_in: [banks ADR 0005, banks ADR 0011]
+
   - id: token-issuer
     fqn: ownfolio.banks.tokens.issuer
     repo: banks
@@ -128,11 +171,11 @@ components:
         type: AWS::Lambda::Function
         physical: ownfolio-banks-tokens-issuer
         stack: ownfolio-banks-tokens
-        notes: behind a Lambda function URL; reserved concurrency 10; timeout of at most 10 seconds, every read inside it bounded in time and size; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-006, WO-0010)
+        notes: behind a Lambda function URL; handler handlers/token_issuer.handler of the token-code package; 256 MB; timeout exactly 10 seconds (at most 10, and at least the 8 seconds its bounded reads and write can take, banks WO-0010); reserved concurrency from the issuer reserved concurrency setting (10, or 0 as the emergency stop); configuration exactly ACCEPTED_PROOF_KINDS, WEB_BETA_BUDGET, PURCHASE_COUNT_TABLE, SHARD_HOST and ISSUER_KEY_PARAMETER_PREFIX (/ownfolio-banks/tokens/issuer-keys/), PURCHASE_HMAC_PARAMETER only from banks WO-0009; no log group, logging configuration, tracing configuration, layer (so no Insights), dead letter queue, VPC or customer managed key (banks TOK-005, TOK-006, TOK-007, TOK-018, WO-0010, WO-0013)
       - logical: IssuerFunctionUrl
         type: AWS::Lambda::Url
         stack: ownfolio-banks-tokens
-        notes: auth type NONE; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200 (banks TOK-012, TOK-017); the URL is published as issuerUrl in /v1/token-keys.json
+        notes: auth type NONE, buffered; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200; with no web origin the CORS configuration is left out entirely (never an empty or [""] list), so no browser preflight succeeds and an OPTIONS call reaches the function, which answers 204 (banks TOK-012, TOK-017, WO-0013); the URL is published as issuerUrl in /v1/token-keys.json
       - logical: IssuerUrlPermission
         type: AWS::Lambda::Permission
         stack: ownfolio-banks-tokens
@@ -145,7 +188,7 @@ components:
         type: AWS::IAM::Role
         physical: ownfolio-banks-tokens-issuer
         stack: ownfolio-banks-tokens-bootstrap
-        notes: applied by the owner; only dynamodb:UpdateItem on PurchaseCountTable and ssm:GetParameter on the issuer key parameters (named with '?' for the month, no '*'); ssm:GetParameter on the purchase HMAC secret is added only with banks WO-0009; no CloudWatch Logs, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013, WO-0010)
+        notes: applied by the owner; trusted only by lambda.amazonaws.com; only dynamodb:UpdateItem on PurchaseCountTable and ssm:GetParameter on the issuer key parameters (named with '?' for the month, no '*'); ssm:GetParameter on the purchase HMAC secret is added only with banks WO-0009; no CloudWatch Logs, X-Ray, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013, WO-0010, WO-0013)
       - logical: IssuerKeyParameters
         type: SSM SecureString parameters (aws/ssm), standard tier
         physical: /ownfolio-banks/tokens/issuer-keys/YYYY-MM   # one per UTC month
@@ -160,17 +203,21 @@ components:
         type: AWS::DynamoDB::Table
         physical: ownfolio-banks-tokens-purchase-counts
         stack: ownfolio-banks-tokens
-        notes: partition key id (string), no sort key; TTL attribute expires (Unix seconds); provisioned 10 read and 10 write units, no auto scaling, no streams (banks TOK-006). Two kinds of row, each written only by one conditional update - a purchase's count per UTC month, id <HMAC-SHA256 in 64 lower-case hex>#YYYY-MM, holding only id, month, count and expires (the end of the following UTC month; banks TOK-003, WO-0010), and one web beta row per UTC day, id web-beta#YYYY-MM-DD, holding only id, day, count and expires (the end of the following UTC day; banks TOK-016, WO-0018). Neither encoding has '#', so no purchase id can begin with web-beta#
+        notes: partition key id (string), no sort key; TTL attribute expires (Unix seconds); provisioned 10 read and 10 write units, no auto scaling, no streams; standard table class, AWS owned encryption key (no SSE specification), no point-in-time recovery, no Contributor Insights (it would record the most used keys), no index, replica or resource policy; deletion protection on, retained on stack deletion (banks TOK-006, OPS-002, SVC-003, WO-0013). Two kinds of row, each written only by one conditional update - a purchase's count per UTC month, id <HMAC-SHA256 in 64 lower-case hex>#YYYY-MM, holding only id, month, count and expires (the end of the following UTC month; banks TOK-003, WO-0010), and one web beta row per UTC day, id web-beta#YYYY-MM-DD, holding only id, day, count and expires (the end of the following UTC day; banks TOK-016, WO-0018). Neither encoding has '#', so no purchase id can begin with web-beta#
     settings:
       - name: accepted proof kinds
         values: a list naming each kind at most once, store-test and web-beta (banks TOK-014, amended for release 0.2.0); empty by default, which accepts nothing; an unknown or repeated value accepts nothing; store-production is not a value until a spec change; store kinds are refused whatever the setting says until banks WO-0009
-        where: a parameter of the tokens stack, passed to the function's configuration as the kinds joined by ',' with no spaces (missing or empty is the empty list); read at start; not a secret; the web beta's off switch (banks TOK-018)
+        where: the tokens stack parameter AcceptedProofKinds (allowed values '', web-beta, store-test, store-test,web-beta; default ''), passed to the function's configuration as the kinds joined by ',' with no spaces (missing or empty is the empty list); read at start; not a secret; the web beta's off switch (banks TOK-018, WO-0013)
       - name: web beta budget
         values: B tokens per UTC month, an integer from 31 to 10,000, 3,100 at first; at most floor(B / 31) beta tokens per UTC day; missing or out of range turns the web beta off (banks TOK-016)
-        where: a parameter of the tokens stack, passed to the function's configuration as a decimal integer; read at start; not a secret (banks TOK-018)
+        where: the tokens stack parameter WebBetaBudget (a number, MinValue 31, MaxValue 10000), passed to the function's configuration as a decimal integer; read at start; not a secret (banks TOK-018, WO-0013)
       - name: web origins
         values: the same tokens stack setting as token-redeemer's (banks TOK-017)
         where: applied to the issuer's function URL CORS configuration, not read by the code; not a secret
+      - name: issuer reserved concurrency
+        values: 10, or 0 for the emergency stop of banks TOK-018 (on the owner's word, until a merged PR restores 10)
+        where: the tokens stack parameter IssuerReservedConcurrency (allowed values 0 and 10, default 10), the function's reserved concurrency; not read by the code (banks TOK-006, TOK-018, WO-0013)
+    recorded_values: infra/parameters/tokens.json in the banks repository holds the value the repository records for each switch (AcceptedProofKinds web-beta, WebBetaBudget 3100, WebOrigins empty, IssuerReservedConcurrency 10); a reduce-only change applied on the owner's word is recorded there by a PR within 7 days (banks TOK-018, WO-0013)
     decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
 
   - id: token-redeemer
@@ -187,11 +234,11 @@ components:
         type: AWS::Lambda::Function
         physical: ownfolio-banks-tokens-redeemer
         stack: ownfolio-banks-tokens
-        notes: behind a Lambda function URL; returns a 15-minute CloudFront signed policy; reserved concurrency 10; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-006)
+        notes: behind a Lambda function URL; returns a 15-minute CloudFront signed policy; handler handlers/token_redeemer.handler of the token-code package; 256 MB; timeout 10 seconds; reserved concurrency 10; configuration exactly SHARD_HOST, KEY_PAIR_ID (the service stack's CloudFront public key id, banks WO-0014), SIGNING_KEY_PARAMETER (/ownfolio-banks/tokens/cloudfront-signing-key) and SPENT_TABLE; no log group, logging configuration, tracing configuration, layer, dead letter queue, VPC or customer managed key (banks TOK-005, TOK-006, TOK-007, WO-0011, WO-0013)
       - logical: RedeemerFunctionUrl
         type: AWS::Lambda::Url
         stack: ownfolio-banks-tokens
-        notes: auth type NONE; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200 (banks TOK-012, TOK-017); the URL is published as redeemerUrl in /v1/token-keys.json
+        notes: auth type NONE, buffered; CORS from the web origins setting, POST, content-type, no credentials, no exposed headers, max age 7200; with no web origin the CORS configuration is left out entirely, as the issuer's (banks TOK-012, TOK-017, WO-0013); the URL is published as redeemerUrl in /v1/token-keys.json
       - logical: RedeemerUrlPermission
         type: AWS::Lambda::Permission
         stack: ownfolio-banks-tokens
@@ -204,12 +251,12 @@ components:
         type: AWS::DynamoDB::Table
         physical: ownfolio-banks-tokens-spent
         stack: ownfolio-banks-tokens
-        notes: partition key nonce (binary), TTL attribute expires, 62 days past the redemption; provisioned capacity, no auto scaling, no streams; written only by a conditional PutItem (banks TOK-004, TOK-006)
+        notes: partition key nonce (binary), TTL attribute expires, 62 days past the redemption; provisioned 10 read and 10 write units, no auto scaling, no streams; the same table settings as PurchaseCountTable (standard class, AWS owned key, no point-in-time recovery, no Contributor Insights, deletion protection on, retained on stack deletion); written only by a conditional PutItem (banks TOK-004, TOK-006, WO-0013)
       - logical: RedeemerRole
         type: AWS::IAM::Role
         physical: ownfolio-banks-tokens-redeemer
         stack: ownfolio-banks-tokens-bootstrap
-        notes: applied by the owner; only dynamodb:PutItem on SpentTokenTable and ssm:GetParameter on the signing key parameter; no CloudWatch Logs, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013)
+        notes: applied by the owner; trusted only by lambda.amazonaws.com; only dynamodb:PutItem on SpentTokenTable and ssm:GetParameter on the signing key parameter; no CloudWatch Logs, X-Ray, S3 or KMS statement (banks TOK-005, TOK-007, TOK-013, WO-0013)
       - logical: CloudFrontSigningKeyParameter
         type: SSM SecureString parameter (aws/ssm)
         physical: /ownfolio-banks/tokens/cloudfront-signing-key
@@ -218,7 +265,7 @@ components:
     settings:
       - name: web origins
         values: the browser origins the function URL's CORS allows, each https:// and a host (port only if not 443), no path, no wildcard; empty allows none (banks TOK-017)
-        where: a parameter of the tokens stack, applied to the function URL's CORS configuration, not read by the code; not a secret
+        where: the tokens stack parameter WebOrigins, the origins joined by ',' (default '', an AllowedPattern for https:// and a lower-case host with an optional port, no path), applied to both function URLs' CORS configuration and left out when empty; not read by the code; not a secret (banks WO-0013)
     decided_in: [app ADR 0010, banks ADR 0005, banks ADR 0011]
 
   - id: token-rotation
@@ -236,11 +283,16 @@ components:
         type: AWS::Lambda::Function
         physical: ownfolio-banks-tokens-rotation
         stack: ownfolio-banks-tokens
-        notes: no function URL and no permission for any principal but the schedule; timeout 60 seconds; 256 MB; no reserved concurrency (two overlapping runs are safe, see putTokenKeys); asynchronous invocation with at most 2 retries; no log group, logging configuration, tracing or Insights (banks TOK-005, TOK-010, WO-0012, WO-0013)
+        notes: handler handlers/token_rotation.handler of the token-code package; no function URL and no resource-based permission at all (the schedule invokes it through RotationSchedulerRole); timeout 60 seconds; 256 MB; no reserved concurrency (two overlapping runs are safe, see putTokenKeys); configuration exactly SHARD_BUCKET, ISSUER_KEY_PARAMETER_PREFIX (/ownfolio-banks/tokens/issuer-keys/), ISSUER_NAME, ISSUER_URL and REDEEMER_URL (the last two from the function URLs of the same stack); no log group, logging configuration, tracing configuration, layer, dead letter queue, VPC or customer managed key (banks TOK-005, TOK-010, WO-0012, WO-0013)
+      - logical: RotationEventInvokeConfig
+        type: AWS::Lambda::EventInvokeConfig
+        stack: ownfolio-banks-tokens
+        notes: on $LATEST of RotationFunction; at most 2 retries of an asynchronous call, events at most 1 hour old; no destination, so no event or result leaves the function (banks TOK-005, TOK-010, WO-0012, WO-0013)
       - logical: RotationSchedule
         type: AWS::Scheduler::Schedule
+        physical: ownfolio-banks-tokens-rotation   # in the default schedule group
         stack: ownfolio-banks-tokens
-        notes: cron(0 0 20 * ? *) in UTC, flexible time window off, target RotationFunction, empty input (banks TOK-010, WO-0013)
+        notes: cron(0 0 20 * ? *) in UTC, enabled, flexible time window off, target RotationFunction through RotationSchedulerRole, no input; retry policy 185 attempts over at most 24 hours, the service's maximum, which retries only a failed delivery and is safe because a run is idempotent; no dead letter queue (banks TOK-010, WO-0013)
       - logical: RotationRole
         type: AWS::IAM::Role
         physical: ownfolio-banks-tokens-rotation
@@ -248,12 +300,13 @@ components:
         notes: applied by the owner; exactly ssm:GetParametersByPath on the path /ownfolio-banks/tokens/issuer-keys, ssm:PutParameter and ssm:DeleteParameter on the issuer key parameters (named with '?' for the month), and s3:GetObject and s3:PutObject on the shard bucket's v1/token-keys.json; nothing else - no ssm:AddTagsToResource, no s3:ListBucket, no CloudWatch Logs or KMS statement (aws/ssm's key policy allows use through Parameter Store) (banks TOK-005, TOK-007, TOK-010, TOK-013, OPS-007, WO-0012)
       - logical: RotationSchedulerRole
         type: AWS::IAM::Role
+        physical: ownfolio-banks-tokens-rotation-scheduler
         stack: ownfolio-banks-tokens-bootstrap
-        notes: applied by the owner; assumed only by scheduler.amazonaws.com; exactly lambda:InvokeFunction on RotationFunction (banks TOK-010, TOK-013, WO-0013)
+        notes: applied by the owner; assumed only by scheduler.amazonaws.com, only for this account (aws:SourceAccount); exactly lambda:InvokeFunction on RotationFunction's unqualified ARN; no CloudWatch Logs, X-Ray, S3, SSM or KMS statement (banks TOK-005, TOK-010, TOK-013, WO-0013)
     settings:
       - name: issuer name
-        values: the issuerName of the fixed TokenChallenge (banks TOK-002, TOK-009), a lower-case host name; never changes once published, as every token's challenge carries it (the run refuses a value that differs from the published file's); which name is an open question for the owner (banks WO-0012)
-        where: the function's configuration, set by the tokens stack; not a secret
+        values: the issuerName of the fixed TokenChallenge (banks TOK-002, TOK-009), a lower-case host name; the service distribution's *.cloudfront.net host name (the ownfolio-banks stack's DistributionDomainName) at the first apply, kept even if the service later moves to a custom domain; never changes once published, as every token's challenge carries it (the run refuses a value that differs from the published file's); changing it would need a spec change and a procedure (banks WO-0012 open question 2, WO-0013)
+        where: the tokens stack parameter IssuerName (no default, a lower-case host name pattern), separate from the ShardHost parameter the issuer and the redeemer read, so a later domain change moves ShardHost only; not a secret
       - name: issuer and redeemer URLs
         values: the two function URLs of the tokens stack, published as issuerUrl and redeemerUrl (banks TOK-009)
         where: the function's configuration, set by the tokens stack from the function URLs; not a secret; a change reaches the file at the next run, which the IT admin starts by hand after such a change
