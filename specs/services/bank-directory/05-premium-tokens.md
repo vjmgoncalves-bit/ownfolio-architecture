@@ -42,7 +42,7 @@ ones, under the same key, so the redeemer cannot tell them apart.
   stay public, each through a cache behaviour of its own exact path; every
   other path, the default behaviour included, requires the same signature,
   so a path that does not match a public file is never served unsigned
-  (amended for release 0.2.0, proposed: spec question 17). This amends
+  (amended for release 0.2.0, decided by the owner, 2026-12-07). This amends
   `SVC-002` for the OwnFolio-hosted copy: the three signed URL query
   parameters (`Policy`, `Signature`, `Key-Pair-Id`) are checked by
   CloudFront, never forwarded to the origin and left out of the cache key.
@@ -112,8 +112,8 @@ ones, under the same key, so the redeemer cannot tell them apart.
   execution environment, not per request. No private key or secret is ever
   in the repository, a stack parameter, a stack output, an environment
   variable or a log; the CloudFront public key is committed in
-  `infra/template.yaml` (amended for release 0.2.0, proposed: spec
-  question 17; it said "No key"). The issuer keys rotate by the rotation
+  `infra/template.yaml` (amended for release 0.2.0, it said "No key";
+  decided by the owner, 2026-12-07). The issuer keys rotate by the rotation
   function, not by hand (decided by the owner, 2026-11-30). The HMAC
   secret, the Google key and the CloudFront key pair are created once by
   the owner, following `infra/README.md`, and replaced only if one is
@@ -139,12 +139,12 @@ ones, under the same key, so the redeemer cannot tell them apart.
   current month's keys, and the next month's once the rotation function has
   made it. CloudFront serves it from the bucket through a cache behaviour
   of its own exact path, publicly, with the manifest's CORS and
-  `Cache-Control` (`SHARD-009`) (amended for release 0.2.0, proposed: spec
-  question 17; it said "through the default behaviour"). It is written
-  only by the rotation function, never by the publish workflow, and the
-  manifest does not change. The app uses the issuer only with a key
-  listed there and checks every signature it gets under that key before
-  it keeps the token. The file is part of the `/v1/`
+  `Cache-Control` (`SHARD-009`) (amended for release 0.2.0, it said
+  "through the default behaviour"; decided by the owner, 2026-12-07). It
+  is written only by the rotation function, never by the publish
+  workflow, and the manifest does not change. The app uses the issuer
+  only with a key listed there and checks every signature it gets under
+  that key before it keeps the token. The file is part of the `/v1/`
   contract (`SHARD-001`): app WO-0021 reads it.
 - **TOK-010** A rotation function in `eu-central-1` runs on a monthly
   schedule, on the 20th at 00:00 UTC, and can also be started by hand. Each
@@ -215,8 +215,12 @@ ones, under the same key, so the redeemer cannot tell them apart.
 - **TOK-013** Where the token resources live and who applies them
   (ADR 0009, ADR 0010):
   - `infra/template.yaml` (`ownfolio-banks`, IT admin): the CloudFront
-    public key, the trusted key group on `/v1/shards/*` (`TOK-001`), and
-    `v1/token-keys.json` added to the bucket policy's readable paths.
+    public key, the trusted key group on the default and `/v1/shards/*`
+    behaviours, with the public files on behaviours of their own exact
+    paths (`TOK-001`, `TOK-009`), and `v1/token-keys.json` added to the
+    bucket policy's readable paths (amended for release 0.2.0 to follow
+    `TOK-001`; it said "on `/v1/shards/*`"; decided by the owner,
+    2026-12-07).
   - A tokens stack in `eu-central-1` (IT admin): the three functions, the
     two function URLs and their permissions (`TOK-012`), the two tables,
     the schedule and the rotation alarm with its SNS topic and email
@@ -375,6 +379,19 @@ unit tests of the rotation function with a fake parameter store and bucket
   succeeds before the 1st the issuer answers "try later" for the whole
   month. It uses the second of CloudWatch's 10 always-free alarms.
 
+- **Signed by default, and "no private key"** (question 17, raised by
+  the architect for banks WO-0014; decided by the owner, 2026-12-07,
+  issue #7, decision card at 21:38 UTC, "as recommended"): every path of the
+  distribution except `/v1/manifest.json` and `/v1/token-keys.json`, the
+  default behaviour included, requires the signature, and each public
+  file has a cache behaviour of its own exact path (`TOK-001`, `TOK-009`,
+  `TOK-013`). A public default behaviour could have served a shard
+  unsigned through an encoded path that CloudFront does not match to
+  `/v1/shards/*`, which could not be ruled out from the documentation;
+  denying by default costs nothing and changes nothing for a client.
+  `TOK-007` says "no private key or secret" in the repository, since the
+  same rule commits the CloudFront public key in `infra/template.yaml`.
+
 The owner answered questions 11 to 16, about the web beta, on 2026-12-01:
 "All as recommended".
 
@@ -455,9 +472,8 @@ recommended".
 
 Questions 1, 2 and 4 to 10 are decided (above). Question 3 is a step for
 the owner before launch and does not block design or any work order.
-Questions 11 to 16, about the web beta, are decided (above). Question 17
-was raised by the architect for banks WO-0014 on 2026-12-07 and blocks
-that work order.
+Questions 11 to 16, about the web beta, and question 17, about signed
+shards, are decided (above).
 
 3. **GDPR notice before launch.** The issuer processes purchase data, so
    it is personal-data processing under the GDPR. The app's privacy notice
@@ -467,25 +483,3 @@ that work order.
    that nothing about searches is linked to a purchase. A note for the
    owner, to be done before the issuer accepts production proofs; not a
    design choice.
-
-17. **Signed by default, and "no private key"** (raised by the architect
-    for banks WO-0014, 2026-12-07). Two wording changes, both proposed in
-    the rules above and marked "proposed":
-    - `TOK-001` and `TOK-009`: the two public files each get a cache
-      behaviour of their own exact path, and every other path, the
-      default behaviour included, requires the signature. Today's text
-      serves `/v1/token-keys.json` through the default behaviour, which
-      must then stay public; the bucket lets CloudFront read the shards
-      too, so a shard requested through an encoded path that CloudFront
-      does not match to `/v1/shards/*` (for example `%2F` for the `/`)
-      could reach the bucket through that public behaviour and be served
-      unsigned. Whether CloudFront and S3 actually behave that way could
-      not be checked from the design session; denying by default makes it
-      not matter. It costs nothing (cache behaviours are free) and changes
-      nothing for a client.
-    - `TOK-007`: "No key is ever in the repository" becomes "No private
-      key or secret", because the same rule puts the CloudFront public key
-      in `infra/template.yaml`.
-    Recommendation: **yes** to both. If no, banks WO-0014 keeps the
-    default behaviour public and its live check records what CloudFront
-    answers for an encoded shard path.
