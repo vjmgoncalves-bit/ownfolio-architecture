@@ -279,6 +279,14 @@ components:
     depends_on: [token-core, bank-directory, token-issuer]   # writes the key file (putTokenKeys) and the issuer's key parameters, and publishes the issuer's and the redeemer's URLs
     notes: started by its schedule on the 20th at 00:00 UTC, or by the IT admin by hand; reads nothing from the event and keeps nothing between runs. One run - list the issuer key parameters and read the published key file from the bucket; refuse (writing nothing) if a parameter's public key differs from the file's key for that month or the published issuerName differs from the setting; create the next month's key if it has no parameter, and the current month's only if it has neither a parameter nor a published entry (a published current or previous key is never replaced); write the file (previous, current, next) conditionally on the copy it read; then delete parameters older than the previous month. Every AWS call bounded in time and attempts, every read in size; it is not reachable from the internet and writes no logs; a failure is only the function's Errors metric, its error naming a step, never a value (banks TOK-005, TOK-007, TOK-009, TOK-010, WO-0012)
     resources:
+      - logical: RotationErrorsAlarm
+        type: AWS::CloudWatch::Alarm
+        stack: ownfolio-banks-tokens
+        notes: on RotationFunction's Errors (AWS/Lambda, FunctionName), statistic Sum, period 1 hour, 1 evaluation period, threshold >= 1, missing data not breaching; its only action is RotationAlarmTopic; a schedule that never delivers gives no Errors, which the IT admin's monthly check covers (banks TOK-010, OPS-008, WO-0013)
+      - logical: RotationAlarmTopic
+        type: AWS::SNS::Topic
+        stack: ownfolio-banks-tokens
+        notes: one email subscription to the owner's address from the tokens stack parameter OwnerEmail, as the monitoring stack's AlarmTopic; the owner confirms the subscription email after the first full apply, and nothing is sent until then; no other subscription, no topic policy beyond the default, no logging of delivery status (banks TOK-005, TOK-010, OPS-008, WO-0013)
       - logical: RotationFunction
         type: AWS::Lambda::Function
         physical: ownfolio-banks-tokens-rotation
@@ -310,6 +318,9 @@ components:
       - name: issuer and redeemer URLs
         values: the two function URLs of the tokens stack, published as issuerUrl and redeemerUrl (banks TOK-009)
         where: the function's configuration, set by the tokens stack from the function URLs; not a secret; a change reaches the file at the next run, which the IT admin starts by hand after such a change
+      - name: owner email
+        values: the owner's address for RotationAlarmTopic's email subscription (banks TOK-010)
+        where: the tokens stack parameter OwnerEmail, given when the stack is applied; no default, no output, never committed to a repository or to the recorded parameters file; not read by the code; personal data, not a secret (banks TOK-010, WO-0013)
     decided_in: [banks ADR 0005, banks ADR 0011]
 
 # Contracts between components. `style`: sync (request/response the caller

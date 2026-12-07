@@ -146,7 +146,16 @@ ones, under the same key, so the redeemer cannot tell them apart.
   issuer key parameters and of that file, and its role can do nothing else.
   It is not reachable from the internet and writes no logs (`TOK-005`).
   When the stacks are first applied, the IT admin starts it once so the
-  current month has a key (decided by the owner, 2026-11-30).
+  current month has a key (decided by the owner, 2026-11-30). Because it
+  writes no logs, a failed run is seen only through one CloudWatch alarm
+  in `eu-central-1` on the function's `Errors` metric: statistic `Sum`,
+  period one hour, one evaluation period, threshold `>= 1`, missing data
+  treated as not breaching. The alarm emails the owner through an SNS
+  topic in the tokens stack (`TOK-013`); the owner's address is the stack
+  parameter `OwnerEmail`, given when the stack is applied and never
+  committed to a repository, a default or a stack output. The alarm is
+  counted in `OPS-008` (amended for release 0.2.0 by adding the alarm,
+  decided by the owner, 2026-12-07).
 - **TOK-011** The issuer accepts purchase proofs from two stores (decided
   by the owner, 2026-11-30):
   - **App Store:** a signed transaction (JWS) as StoreKit returns it,
@@ -202,7 +211,9 @@ ones, under the same key, so the redeemer cannot tell them apart.
     `v1/token-keys.json` added to the bucket policy's readable paths.
   - A tokens stack in `eu-central-1` (IT admin): the three functions, the
     two function URLs and their permissions (`TOK-012`), the two tables,
-    the schedule (`TOK-010`), and a private bucket for the functions' code,
+    the schedule and the rotation alarm with its SNS topic and email
+    subscription (`TOK-010`; the alarm amended into this list for release
+    0.2.0), and a private bucket for the functions' code,
     which the IT admin fills from the merged commit and checks against the
     SHA-256 CI prints for the same build (decided by the owner, 2026-11-30).
   - A tokens bootstrap stack in `eu-central-1` (owner): the functions'
@@ -323,7 +334,8 @@ WO-0018); `TOK-001` (trusted key group),
 `TOK-005`, `TOK-006`, `TOK-007`, `TOK-012`, `TOK-013` by
 `test/infra_test.dart` on the templates (WO-0013, WO-0014); `TOK-010` by
 unit tests of the rotation function with a fake parameter store and bucket
-(WO-0012).
+(WO-0012), and its alarm, topic and `OwnerEmail` parameter (no default) by
+`test/infra_test.dart` on the tokens stack (WO-0013).
 
 ## Decisions
 
@@ -344,6 +356,16 @@ unit tests of the rotation function with a fake parameter store and bucket
   issuer with no purchase, a tight per-month limit, and a switch to turn
   it off later (`TOK-015` to `TOK-018`). The store checks of `TOK-011`
   stay specified for the phone apps; their work order (WO-0009) waits.
+
+- **An alarm on failed key rotations** (decided by the owner,
+  2026-12-07, issue #7: "Yes, add the alarm"): one CloudWatch alarm in
+  `eu-central-1` on the rotation function's `Errors` metric, `Sum >= 1`
+  over one hour, missing data not breaching, emailing the owner through an
+  SNS topic whose address is the `OwnerEmail` stack parameter, never
+  committed (`TOK-010`, `TOK-013`, `OPS-008`). The functions write no logs
+  (`TOK-005`), so without it a failed rotation is silent, and if no run
+  succeeds before the 1st the issuer answers "try later" for the whole
+  month. It uses the second of CloudWatch's 10 always-free alarms.
 
 The owner answered questions 11 to 16, about the web beta, on 2026-12-01:
 "All as recommended".
