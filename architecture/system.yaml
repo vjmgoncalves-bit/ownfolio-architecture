@@ -117,7 +117,7 @@ components:
       - logical: Distribution
         type: AWS::CloudFront::Distribution
         stack: ownfolio-banks
-        notes: access logs off, query strings out of cache key and origin request (one cache policy for every behaviour). Signed by default - the default behaviour and /v1/shards/* trust exactly ShardsKeyGroup (no legacy trusted signers) and use the shards' response headers; only /v1/manifest.json and /v1/token-keys.json are public, each a behaviour of its exact path with the manifest's response headers, so a path CloudFront does not match to a public file is never served unsigned. No custom error response and no code at the edge (banks SVC-003, SVC-005, TOK-001, TOK-009, TOK-017, WO-0014; the signed default is spec 05 question 17, proposed)
+        notes: access logs off, query strings out of cache key and origin request (one cache policy for every behaviour). Signed by default - the default behaviour and /v1/shards/* trust exactly ShardsKeyGroup (no legacy trusted signers) and use the shards' response headers; only /v1/manifest.json and /v1/token-keys.json are public, each a behaviour of its exact path with the manifest's response headers, so a path CloudFront does not match to a public file is never served unsigned. No custom error response and no code at the edge (banks SVC-003, SVC-005, TOK-001, TOK-009, TOK-017, WO-0014; the signed default decided by the owner, 2026-12-07, spec 05 question 17)
       - logical: ErrorRateAlarm
         type: AWS::CloudWatch::Alarm
         stack: ownfolio-banks-monitoring
