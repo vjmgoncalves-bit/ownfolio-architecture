@@ -112,10 +112,12 @@ components:
     resources:
       - logical: ShardBucket
         type: AWS::S3::Bucket
-        notes: private, eu-central-1, origin for CloudFront only; v1/token-keys.json in it is written only by token-rotation (putTokenKeys), never by the publish workflow, whose deploy role cannot write that path (banks TOK-009, TOK-010, WO-0012)
+        stack: ownfolio-banks
+        notes: private, eu-central-1, origin for CloudFront only; its bucket policy lets the distribution read exactly v1/manifest.json, v1/token-keys.json and v1/shards/??.json, and nothing list the bucket (banks WO-0005, WO-0014); v1/token-keys.json in it is written only by token-rotation (putTokenKeys), never by the publish workflow, whose deploy role cannot write that path (banks TOK-009, TOK-010, WO-0012)
       - logical: Distribution
         type: AWS::CloudFront::Distribution
-        notes: access logs off, query strings out of cache key and origin request; shards need a signed URL, manifest public
+        stack: ownfolio-banks
+        notes: access logs off, query strings out of cache key and origin request (one cache policy for every behaviour). Signed by default - the default behaviour and /v1/shards/* trust exactly ShardsKeyGroup (no legacy trusted signers) and use the shards' response headers; only /v1/manifest.json and /v1/token-keys.json are public, each a behaviour of its exact path with the manifest's response headers, so a path CloudFront does not match to a public file is never served unsigned. No custom error response and no code at the edge (banks SVC-003, SVC-005, TOK-001, TOK-009, TOK-017, WO-0014; the signed default is spec 05 question 17, proposed)
       - logical: ErrorRateAlarm
         type: AWS::CloudWatch::Alarm
         stack: ownfolio-banks-monitoring
@@ -126,10 +128,12 @@ components:
         notes: the account's forecast monthly cost, emailing the owner at USD 1 and USD 5 (OPS-002); no cost filter, so it also covers the token functions, DynamoDB (where a failed conditional write still uses capacity), Parameter Store, KMS, Scheduler and the code bucket (banks WO-0010, WO-0013)
       - logical: ShardsPublicKey
         type: AWS::CloudFront::PublicKey
-        notes: global, as CloudFront is; its id is the key pair id the redeemer signs with (banks TOK-001, TOK-007, WO-0014)
+        stack: ownfolio-banks
+        notes: global, as CloudFront is; the public half of the CloudFront signing key pair the owner made (RSA 2048, exponent 65537), committed in the template as PEM (public, not a secret; never the RFC 9578 test key); its id is the key pair id the redeemer signs with, the stack output KeyPairId, which the tokens stack takes as its KeyPairId parameter. A key is never edited in place - a replacement is a second PublicKey resource with its own logical id (at most two at a time), added to the key group by a reviewed change before the redeemer uses it, and the old resource is removed at least 15 minutes after the redeemer stops signing with it (banks TOK-001, TOK-007, WO-0014)
       - logical: ShardsKeyGroup
         type: AWS::CloudFront::KeyGroup
-        notes: the trusted key group of the /v1/shards/* behaviour (banks TOK-001, WO-0014)
+        stack: ownfolio-banks
+        notes: the trusted key group of the default and /v1/shards/* behaviours; its items are exactly every PublicKey of the template, one or two (banks TOK-001, TOK-007, WO-0014)
     decided_in: [app ADR 0009, banks ADR 0001, banks ADR 0004]
 
   - id: token-core
@@ -260,8 +264,8 @@ components:
       - logical: CloudFrontSigningKeyParameter
         type: SSM SecureString parameter (aws/ssm)
         physical: /ownfolio-banks/tokens/cloudfront-signing-key
-        provisioned_by: owner, once, by banks infra/README.md (CloudFormation cannot create a SecureString; banks TOK-007)
-        notes: the CloudFront signing private key; read by the redeemer at most once per execution environment; never in a template, stack parameter, output, environment variable or log
+        provisioned_by: owner, once, by banks infra/README.md (CloudFormation cannot create a SecureString; banks TOK-007), only after the app's ops/aws denies the IT admin reads of /ownfolio-banks/tokens/ parameters (app issue 71)
+        notes: the CloudFront signing private key, RSA 2048, unencrypted PEM, standard tier, no tags; the private half of the key whose id the tokens stack passes as KEY_PAIR_ID. Read by the redeemer at most once per execution environment; never in a template, stack parameter, output, environment variable or log. Replaced only if exposed, by banks infra/README.md - the new public key is trusted first, then the parameter is overwritten and the tokens stack's KeyPairId changed back to back (which replaces the redeemer's execution environments, so each reads the new key with the new id); a cold start between the two can sign one policy that CloudFront refuses, which spends that token and fails safe (app ACCT-043) (banks TOK-007, WO-0014)
     settings:
       - name: web origins
         values: the browser origins the function URL's CORS allows, each https:// and a host (port only if not 443), no path, no wildcard; empty allows none (banks TOK-017)
@@ -351,7 +355,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [app ADR 0009, banks spec 02 (SHARD-006, SHARD-011), banks spec 05 (TOK-001), banks factory/schemas/shard.schema.json, banks factory/fixtures/shards/bic-notice.json]
-    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001)
+    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001). The signed URL carries only Policy, Signature and Key-Pair-Id (redeem's answer), which CloudFront checks and never keys or forwards; without a valid one CloudFront answers 403 and the bucket is not read. Whether that 403 carries the CORS headers is checked on the live distribution (banks WO-0014); where it does not, the web build treats an unreadable answer as a refusal (app ACCT-043)
 
   - id: ownfolio.banks.directory.v1.getTokenKeys
     from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer, ownfolio.banks.tokens.issuer]
@@ -363,7 +367,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
-    note: public like the manifest; part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds. Freshness - written only by token-rotation (putTokenKeys) with Cache-Control max-age=300, so CloudFront and browsers keep a copy at most 5 minutes and the functions at most 1 hour more; the next month's key is listed from the 20th, about 9 to 12 days before it signs, and a month's key stays listed until the 20th of the second month after it, past the end of the following month, the last in which its tokens are accepted (banks TOK-002, TOK-010, WO-0012)
+    note: public like the manifest, through a cache behaviour of its own exact path (banks WO-0014); part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds. Freshness - written only by token-rotation (putTokenKeys) with Cache-Control max-age=300, so CloudFront and browsers keep a copy at most 5 minutes and the functions at most 1 hour more; the next month's key is listed from the 20th, about 9 to 12 days before it signs, and a month's key stays listed until the 20th of the second month after it, past the end of the following month, the last in which its tokens are accepted (banks TOK-002, TOK-010, WO-0012)
 
   - id: ownfolio.banks.directory.v1.putTokenKeys
     from: ownfolio.banks.tokens.rotation
