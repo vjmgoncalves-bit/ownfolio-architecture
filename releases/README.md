@@ -8,10 +8,10 @@ frozen by a git tag. Engineers build against a tag, never against a moving
 
 | Status | What it means | Who moves it |
 | :--- | :--- | :--- |
-| `draft` | The scope is being written. Rules and open questions change freely on `main`. | spec writer, architect |
-| `ready for sign-off` | Every rule in scope is written, every open question that blocks the release is answered, and the architect's design covers every rule. | spec writer |
-| `signed off` | The owner accepted the scope. The owner tags `main` as `spec-vX.Y.Z`. | owner |
-| `implemented` | Every product repository's work for the release is merged and pins this tag. | spec writer, after the engineers report |
+| `draft` | The scope is being written. Rules and open questions change freely on `main`. | Spec Writer, Software Architect |
+| `ready for sign-off` | Every rule in scope is written, every open question that blocks the release is answered, and the Software Architect's design covers every rule. | Spec Writer |
+| `signed off` | The Owner accepted the scope. The Owner tags `main` as `spec-vX.Y.Z`. | Owner |
+| `implemented` | Every product repository's work for the release is merged and pins this tag. | Spec Writer, after the Software Engineers report |
 
 After the tag:
 

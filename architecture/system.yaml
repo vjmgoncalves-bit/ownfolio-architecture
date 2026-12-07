@@ -1,4 +1,4 @@
-# The OwnFolio system model, kept by the software architect (.claude/agents/architect.md).
+# The OwnFolio system model, maintained by the Software Architect.
 # One file for every repository: each component, the repo it lives in, where it
 # runs, and the AWS resources (logical and physical) it is allocated to.
 # `status` is planned (designed, not deployed), built (code exists) or deployed
@@ -10,12 +10,13 @@
 # device) and `banks` (the bank directory service). An fqn never changes
 # once used; a renamed component gets a new entry and the old one is retired.
 # Interfaces between components are listed under `interfaces`, with the
-# properties of the interaction. Engineers derive code-level names and
-# signatures from these; they never change a contract without the architect.
+# properties of the interaction. Software Engineers derive code-level names
+# and signatures from these; they never change a contract without the
+# Software Architect.
 
 repositories:
   app: vjmgoncalves-bit/ownfolio-app
-  banks: vjmgoncalves-bit/ownfolio-backend-banks
+  banks: vjmgoncalves-bit/ownfolio-bank-directory
 
 aws:
   account: owner-managed        # never write the account id here; the repos are public

@@ -1,6 +1,6 @@
 # 0009 · The 5xx alarm in its own us-east-1 stack; the owner applies stack changes
 
-**Status:** accepted by the owner, 2026-11-29 (issue #1: "yes, yes, a") · **Date:** 2026-11-29 · **Spec:** `04-hosting-and-operations.md` · **Work order:** WO-0005 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/issues/1) · **Amends:** `OPS-001`, `OPS-005`, ADR 0003 · **Partly superseded by:** [0010](0010-it-admin-applies-stacks.md) (who applies the service and monitoring stacks)
+**Status:** accepted by the owner, 2026-11-29 (issue #1: "yes, yes, a") · **Date:** 2026-11-29 · **Spec:** `04-hosting-and-operations.md` · **Work order:** WO-0005 · **Issue:** [#1](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/issues/1) · **Amends:** `OPS-001`, `OPS-005`, ADR 0003 · **Partly superseded by:** [0010](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/blob/main/factory/adr/0010-it-admin-applies-stacks.md) (who applies the service and monitoring stacks)
 
 ## Context
 

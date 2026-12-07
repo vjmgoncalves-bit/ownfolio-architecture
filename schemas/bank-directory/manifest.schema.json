@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/manifest.schema.json",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/factory/schemas/manifest.schema.json",
   "title": "bank directory manifest (v1)",
   "description": "The published file /v1/manifest.json (SHARD-001, SHARD-005): the data version, the attribution of every source (DIR-003) and each shard's size and SHA-256.",
   "type": "object",

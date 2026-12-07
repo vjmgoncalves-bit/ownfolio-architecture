@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-backend-banks/factory/schemas/shard.schema.json",
+  "$id": "https://github.com/vjmgoncalves-bit/ownfolio-bank-directory/factory/schemas/shard.schema.json",
   "title": "bank directory shard (v1)",
   "description": "One published file /v1/shards/<prefix>.json (SHARD-006). Entries are sorted by id, by code point; JSON Schema cannot express the order, so the generator's tests check it. bicNotice is present exactly when at least one entry has a BIC (SHARD-006, SHARD-011).",
   "type": "object",

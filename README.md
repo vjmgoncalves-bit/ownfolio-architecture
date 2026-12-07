@@ -7,21 +7,29 @@ repository. OwnFolio is the first product of FinFriend; the factory that builds
 it is described in
 [`finfriend-organization`](https://github.com/vjmgoncalves-bit/finfriend-organization).
 
-The aim is to **design before building**: a release is specified and signed
-off here first, then the product repositories build it. Settling the spec
-once, on the most capable model, is cheaper than discovering it during
-builds and review rounds on every repository.
+The aim is to **design before building**: a release is specified and reviewed
+here first, then the product repositories build against its pinned tag.
+Release and tag mechanics are in [`releases/README.md`](releases/README.md).
 
 ## Who writes here
 
 | Role | Writes | Reads |
 | :--- | :--- | :--- |
-| **Spec writer** | `specs/`, `schemas/`, `releases/` | everything |
-| **Software architect** | `architecture/`, `adr/`, `schemas/`, `mirrors/` | everything |
-| **Owner** (human) | approves every PR, signs off a release, creates its tag | everything |
-| Every other role (intake, engineers, builders, reviewers, IT admin) | nothing | everything, at the tag its repository pins |
+| **Spec Writer** | `specs/`, `schemas/`, `releases/` | everything |
+| **Software Architect** | `architecture/`, `adr/`, `schemas/`, `mirrors/` | everything |
+| **Owner** (human) | records decisions and approvals reserved by policy; signs off spec releases and creates their tags | everything |
+| Other roles | read through the pinned spec tag, unless a work order assigns a different scope | everything needed for that work |
 
-Every change is a PR that the owner approves. See [`AGENTS.md`](AGENTS.md).
+Role responsibilities and write scopes follow the organization
+[role contracts](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/ROLES.md),
+[Design Division](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/divisions/design.md),
+[Software Production Division](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/divisions/software-production.md),
+[model policy](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/MODELS.md),
+[factory workflow](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/FACTORY.md)
+and [review policy](https://github.com/vjmgoncalves-bit/finfriend-organization/blob/main/factory/REVIEW.md).
+Changes here are proposed by PR and independently reviewed; Owner approval
+applies when reserved by decision or risk policy, not automatically to every
+PR. See [`AGENTS.md`](AGENTS.md) for this repository's paths and rules.
 
 ## Releases and spec tags
 
@@ -78,7 +86,7 @@ git -C ../ownfolio-architecture checkout spec-v0.1.0
 | Product repository | Mirror map | Copies |
 | :--- | :--- | :--- |
 | [`ownfolio-app`](https://github.com/vjmgoncalves-bit/ownfolio-app) | [`mirrors/app.map`](mirrors/app.map) | app specs and schemas, `architecture/system.yaml` |
-| [`ownfolio-backend-banks`](https://github.com/vjmgoncalves-bit/ownfolio-backend-banks) | [`mirrors/bank-directory.map`](mirrors/bank-directory.map) | bank directory specs and schemas |
+| [`ownfolio-bank-directory`](https://github.com/vjmgoncalves-bit/ownfolio-bank-directory) | [`mirrors/bank-directory.map`](mirrors/bank-directory.map) | bank directory specs and schemas |
 
 What stays only in the product repositories: work orders, golden fixtures,
 evals, code, and the ADRs about how the factory itself runs.
