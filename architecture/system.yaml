@@ -103,6 +103,37 @@ components:
     status: built
     decided_in: [banks ADR 0002]
 
+  - id: directory-refresher
+    fqn: ownfolio.banks.generator.refresher
+    repo: banks
+    path: .github/workflows/refresh.yaml   # with the generator's library (banks WO-0006)
+    kind: ci workflow
+    runs_on: GitHub Actions, monthly on a schedule from main (and by hand on main); no environment, no AWS access, no OIDC token
+    status: planned
+    depends_on: [directory-generator]
+    notes: downloads the registers from their public HTTPS addresses, builds with the generator, checks the build as a publish would (schemas, SHARD-007, the DIR-012 floor, the OPS-004 thresholds against the main branch's data/sources/manifest.json), keeps the raw files unchanged where the publisher can fetch them by SHA-256 (sourceFiles), and opens a PR that changes only data/sources/manifest.json, with the per-country entries added, removed and renamed in its description. It never merges and never publishes (banks DIR-007, DIR-008, DIR-009, DIR-011, OPS-004, WO-0006)
+    decided_in: [banks ADR 0002]
+
+  - id: directory-publisher
+    fqn: ownfolio.banks.generator.publisher
+    repo: banks
+    path: .github/workflows/publish.yaml   # with the generator's library (banks WO-0006)
+    kind: ci workflow
+    runs_on: GitHub Actions, on push to main (and by hand on main); only its upload job runs in the publish environment and holds an OIDC token, never a pull request (banks OPS-005)
+    status: planned
+    depends_on: [directory-generator, directory-refresher, bank-directory]
+    notes: builds from the raw files data/sources/manifest.json names (verified by SHA-256), validates, checks that the live distribution refuses an unsigned shard (TOK-001), compares with the live manifest (OPS-004) and, only if the files differ from what is live, makes the GitHub release named after the new dataVersion, then publishes (publish). Its upload job's first step prints only the sub claim of its OIDC token, before any AWS call. At most one run at a time; a failed run changes nothing that a re-run does not converge (banks DIR-008, OPS-004, OPS-006, WO-0006)
+    resources:
+      - logical: GitHubOidcProvider
+        type: AWS::IAM::OIDCProvider
+        stack: ownfolio-banks-bootstrap
+        notes: applied by the owner (banks ADR 0009); token.actions.githubusercontent.com, client id sts.amazonaws.com; the account's only provider for that address (banks OPS-005, WO-0005)
+      - logical: DeployRole
+        type: AWS::IAM::Role
+        stack: ownfolio-banks-bootstrap
+        notes: applied by the owner, only after publish.yaml is on main and its printed sub claim equals the trusted subject (banks infra/README.md, phase 2). Trusted only through GitHubOidcProvider, audience sts.amazonaws.com and, with StringEquals, exactly the subject repo:<owner>@<owner id>/<repository>@<repository id>:environment:publish:job_workflow_ref:<owner>/<repository>/.github/workflows/publish.yaml@refs/heads/main, with the repository's current name ownfolio-bank-directory (renamed from ownfolio-backend-banks; the ids did not change). Maximum session one hour; one inline policy - s3:PutObject on exactly v1/manifest.json and v1/shards/??.json of ShardBucket and cloudfront:CreateInvalidation on Distribution; no read, list, delete, stack or other permission, so it can never write v1/token-keys.json (banks OPS-005, OPS-007, TOK-009, WO-0005, WO-0006)
+    decided_in: [banks ADR 0002, banks ADR 0003, banks ADR 0009]
+
   - id: bank-directory
     fqn: ownfolio.banks.directory
     repo: banks
@@ -359,7 +390,7 @@ components:
 # thing allowed (TOK-008).
 interfaces:
   - id: ownfolio.banks.directory.v1.getManifest
-    from: ownfolio.client.app
+    from: [ownfolio.client.app, ownfolio.banks.generator.publisher]   # the publisher reads the live manifest to compare with it (OPS-004), without credentials
     to: ownfolio.banks.directory
     signature: GET /v1/manifest.json -> Manifest
     style: sync
@@ -370,7 +401,7 @@ interfaces:
     contract: [banks spec 02 (SHARD-001, SHARD-011), banks factory/schemas/manifest.schema.json]
 
   - id: ownfolio.banks.directory.v1.getShard
-    from: ownfolio.client.app
+    from: [ownfolio.client.app, ownfolio.banks.generator.publisher]   # the publisher only unsigned, expecting the refusal (TOK-001, banks WO-0006)
     to: ownfolio.banks.directory
     signature: GET /v1/shards/{prefix}.json (signed URL) -> Shard
     style: sync
@@ -379,7 +410,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [app ADR 0009, banks spec 02 (SHARD-006, SHARD-011), banks spec 05 (TOK-001), banks factory/schemas/shard.schema.json, banks factory/fixtures/shards/bic-notice.json]
-    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001). The signed URL carries only Policy, Signature and Key-Pair-Id (redeem's answer), which CloudFront checks and never keys or forwards; without a valid one CloudFront answers 403 and the bucket is not read. Whether that 403 carries the CORS headers is checked on the live distribution (banks WO-0014); where it does not, the web build treats an unreadable answer as a refusal (app ACCT-043)
+    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001). The signed URL carries only Policy, Signature and Key-Pair-Id (redeem's answer), which CloudFront checks and never keys or forwards; without a valid one CloudFront answers 403 and the bucket is not read. Whether that 403 carries the CORS headers is checked on the live distribution (banks WO-0014); where it does not, the web build treats an unreadable answer as a refusal (app ACCT-043). Before its first put, every publish requests one shard path without a signature and stops unless CloudFront refuses it, so shards are never published to a distribution that would serve them unsigned (banks WO-0006)
 
   - id: ownfolio.banks.directory.v1.getTokenKeys
     from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer, ownfolio.banks.tokens.issuer]
@@ -430,15 +461,28 @@ interfaces:
     note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and spends nothing
 
   - id: ownfolio.banks.generator.publish
-    from: ownfolio.banks.generator
+    from: ownfolio.banks.generator.publisher
     to: ownfolio.banks.directory
-    signature: upload shards, then the manifest last; invalidate the manifest path
+    signature: put v1/shards/{prefix}.json for all 1,296 prefixes, then v1/manifest.json last, each with Content-Type application/json and the Cache-Control of SHARD-009; then invalidate the path /v1/manifest.json only
     style: async   # a GitHub Actions job on merge to main
-    idempotent: true    # byte-identical output for the same inputs
+    idempotent: true    # byte-identical output for the same inputs, and a run whose files equal the live ones puts nothing
     batched: true
     cacheable: false
     identifies_user: false
-    contract: [banks ADR 0002, banks spec 04]
+    contract: [banks ADR 0002, banks spec 04 (OPS-004, OPS-005, OPS-006), banks spec 02 (SHARD-005, SHARD-007, SHARD-009), banks spec 05 (TOK-001), banks factory/schemas/shard.schema.json, banks factory/schemas/manifest.schema.json]
+    note: the id predates the publisher part and is kept (an id never changes); the caller was ownfolio.banks.generator until banks WO-0006, which is the first to call it, so no old caller exists. It never writes any other key - never v1/token-keys.json, which only putTokenKeys writes - and never deletes or lists anything; the deploy role allows nothing else. Every check (schemas, size budget, DIR-012 floor, OPS-004 thresholds, the unsigned shard refused) runs before the first put, so a stopped run leaves the live files as they were (OPS-006); a run stopped between the shards and the manifest leaves the old manifest live and is converged by a re-run
+
+  - id: ownfolio.banks.generator.publisher.sourceFiles
+    from: ownfolio.banks.generator.refresher
+    to: ownfolio.banks.generator.publisher
+    signature: the raw register files of a build, unchanged, each found by the SHA-256 that data/sources/manifest.json records for it, in this repository's GitHub releases (read with the workflow's own token)
+    style: file
+    idempotent: true
+    batched: true
+    cacheable: true    # content-addressed by SHA-256
+    identifies_user: false   # public register data, no user involved
+    contract: [banks spec 01 (DIR-003, DIR-007, DIR-008), banks factory/schemas/sources-manifest.schema.json]
+    note: a missing file, or one whose SHA-256 differs, stops the publish before any upload. The release named after each published dataVersion carries that build's raw files and its data/sources/manifest.json (DIR-008), which is also what the next publish compares with (OPS-004)
 
   - id: ownfolio.client.mcp.readLedger
     from: ownfolio.client.mcp
