@@ -108,7 +108,7 @@ components:
     repo: banks
     kind: static files
     runs_on: aws
-    status: planned
+    status: deployed
     resources:
       - logical: ShardBucket
         type: AWS::S3::Bucket
@@ -122,6 +122,10 @@ components:
         type: AWS::CloudWatch::Alarm
         stack: ownfolio-banks-monitoring
         notes: 5xx rate, emailed through SNS (OPS-008)
+      - logical: AlarmTopic
+        type: AWS::SNS::Topic
+        stack: ownfolio-banks-monitoring
+        notes: the ErrorRateAlarm's topic, one email subscription to the owner's address given when the stack is applied, never committed (OPS-008)
       - logical: CostBudget
         type: AWS::Budgets::Budget
         stack: ownfolio-banks
@@ -134,6 +138,26 @@ components:
         type: AWS::CloudFront::KeyGroup
         stack: ownfolio-banks
         notes: the trusted key group of the default and /v1/shards/* behaviours; its items are exactly every PublicKey of the template, one or two (banks TOK-001, TOK-007, WO-0014)
+      - logical: ShardBucketPolicy
+        type: AWS::S3::BucketPolicy
+        stack: ownfolio-banks
+        notes: the ShardBucket policy above - only CloudFront, only this distribution, s3:GetObject on exactly v1/manifest.json, v1/token-keys.json and v1/shards/??.json; no s3:ListBucket, so a missing path is a 403 (banks OPS-007, TOK-009, TOK-013)
+      - logical: OriginAccessControl
+        type: AWS::CloudFront::OriginAccessControl
+        stack: ownfolio-banks
+        notes: the distribution's access to ShardBucket, signing every origin request (banks ADR 0001)
+      - logical: CachePolicy
+        type: AWS::CloudFront::CachePolicy
+        stack: ownfolio-banks
+        notes: the one cache policy of every behaviour - nothing from the request in the cache key except CloudFront's normalised Accept-Encoding (gzip, br or none), no query string, cookie or other header (banks SVC-002, SHARD-009)
+      - logical: ManifestHeadersPolicy
+        type: AWS::CloudFront::ResponseHeadersPolicy
+        stack: ownfolio-banks
+        notes: the public paths' response headers - CORS for any origin without credentials, and Cache-Control (banks SVC-004, TOK-017)
+      - logical: ShardHeadersPolicy
+        type: AWS::CloudFront::ResponseHeadersPolicy
+        stack: ownfolio-banks
+        notes: the signed behaviours' response headers - CORS for any origin without credentials, and Cache-Control; CloudFront adds them to its own 403 for a refused signed URL too, seen live 2026-12-08 (banks SVC-004, TOK-017, WO-0014)
     decided_in: [app ADR 0009, banks ADR 0001, banks ADR 0004]
 
   - id: token-core
@@ -142,7 +166,7 @@ components:
     path: functions/src/
     kind: library
     runs_on: in-process in token-issuer, token-redeemer and token-rotation
-    status: planned
+    status: built
     notes: token formats, fixed challenge, key file, blind signing and token verification; no AWS code, no network, no clock (banks WO-0008)
     decided_in: [banks ADR 0005, banks ADR 0011]
 
@@ -151,7 +175,7 @@ components:
     repo: banks
     kind: deployment storage
     runs_on: aws
-    status: planned
+    status: deployed
     notes: holds the token functions' code package, one deterministic zip of the compiled functions/ code (no tests, no dependencies, no source) that all three functions run, each with its own handler; the IT admin builds it from the merged commit with the pinned toolchain, checks its SHA-256 against the one CI prints for the same commit, and uploads it as functions/<sha256>.zip; CloudFormation gives the key's hash to the functions, so a new package is a new key and an update. No function reads it at run time and no function role names it (banks TOK-013, ADR 0011, WO-0013)
     resources:
       - logical: FunctionsCodeBucket
@@ -168,7 +192,7 @@ components:
     kind: function
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
-    status: planned
+    status: deployed
     depends_on: [token-core, bank-directory]   # the key file (getTokenKeys): it signs only with the current month's published key (banks WO-0010)
     resources:
       - logical: IssuerFunction
@@ -231,7 +255,7 @@ components:
     kind: function
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
-    status: planned
+    status: deployed
     depends_on: [token-core, bank-directory]   # the key file (getTokenKeys) and the trusted key group
     resources:
       - logical: RedeemerFunction
@@ -279,7 +303,7 @@ components:
     kind: function
     runs_on: aws
     runtime: Node.js 24 managed Lambda runtime (nodejs24.x), arm64; TypeScript; crypto from the runtime's OpenSSL, no third-party code at run time
-    status: planned
+    status: deployed
     depends_on: [token-core, bank-directory, token-issuer]   # writes the key file (putTokenKeys) and the issuer's key parameters, and publishes the issuer's and the redeemer's URLs
     notes: started by its schedule on the 20th at 00:00 UTC, or by the IT admin by hand; reads nothing from the event and keeps nothing between runs. One run - list the issuer key parameters and read the published key file from the bucket; refuse (writing nothing) if a parameter's public key differs from the file's key for that month or the published issuerName differs from the setting; create the next month's key if it has no parameter, and the current month's only if it has neither a parameter nor a published entry (a published current or previous key is never replaced); write the file (previous, current, next) conditionally on the copy it read; then delete parameters older than the previous month. Every AWS call bounded in time and attempts, every read in size; it is not reachable from the internet and writes no logs; a failure is only the function's Errors metric, its error naming a step, never a value (banks TOK-005, TOK-007, TOK-009, TOK-010, WO-0012)
     resources:
