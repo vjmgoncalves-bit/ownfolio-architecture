@@ -57,6 +57,28 @@ components:
     status: built
     decided_in: [app ADR 0001, app ADR 0004]
 
+  - id: bank-search-client
+    fqn: ownfolio.client.core.banksearch
+    repo: app
+    path: packages/ownfolio_core/lib/src/accounts/   # bank_search, shard_access, bank_directory_client (WO-0017)
+    kind: library
+    runs_on: user device, in-process in ownfolio.client.app only (never in ownfolio.client.mcp, LLM-006)
+    status: planned
+    depends_on: [core, bank-directory]
+    notes: the one part of the app that requests shards. Sends only the prefix and, when signed, the three signed URL parameters; on the web no request header; caches shards on the device by base URL and prefix, never by signed URL, for max-age and, when no new shard can be had, the stale-while-revalidate window; one 5-second limit per search covering the signature and the shard (app ACCT-038, ACCT-040 to ACCT-045, ACCT-062; banks SHARD-006, SHARD-009, TOK-001; app issue 30)
+    decided_in: [app ADR 0009]
+
+  - id: premium-tokens
+    fqn: ownfolio.client.core.tokens
+    repo: app
+    path: packages/ownfolio_core/lib/src/premium/   # key file reader, blind RSA and token encodings (WO-0025), wallet and token client (WO-0026)
+    kind: library
+    runs_on: user device, in-process in ownfolio.client.app only (never in ownfolio.client.mcp, LLM-006)
+    status: planned
+    depends_on: [core, bank-directory, token-issuer, token-redeemer]
+    notes: the client side of the anonymous tokens. Its cryptography (RFC 9474 RSABSSA-SHA384-PSS-Deterministic, RFC 9578 type 0x0002, the key file checks) has no network, clock or storage and must agree byte for byte with ownfolio.banks.tokens.core on the copied RFC vectors. Its wallet asks the issuer ahead of need with the web beta request, spends one token per 15-minute signature, and keeps tokens and the current signature only in device storage the app provides - never in the journal, a backup or anything synced (app ACCT-038, ACCT-062; banks TOK-001, TOK-002, TOK-009, TOK-015, TOK-016; app issue 30)
+    decided_in: [app ADR 0010]
+
   - id: journal
     fqn: ownfolio.client.journal
     repo: app
@@ -73,7 +95,7 @@ components:
     kind: flutter app
     runs_on: user device (iOS, Android, macOS, Windows, Linux, web)
     status: built
-    depends_on: [core, journal, bank-directory, token-issuer, token-redeemer]
+    depends_on: [core, journal, bank-search-client, premium-tokens]
     decided_in: [app ADR 0001]
 
   - id: mcp-server
@@ -401,7 +423,7 @@ interfaces:
     contract: [banks spec 02 (SHARD-001, SHARD-011), banks factory/schemas/manifest.schema.json]
 
   - id: ownfolio.banks.directory.v1.getShard
-    from: [ownfolio.client.app, ownfolio.banks.generator.publisher]   # the publisher only unsigned, expecting the refusal (TOK-001, banks WO-0006)
+    from: [ownfolio.client.core.banksearch, ownfolio.banks.generator.publisher]   # the publisher only unsigned, expecting the refusal (TOK-001, banks WO-0006)
     to: ownfolio.banks.directory
     signature: GET /v1/shards/{prefix}.json (signed URL) -> Shard
     style: sync
@@ -410,10 +432,10 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [app ADR 0009, banks spec 02 (SHARD-006, SHARD-011), banks spec 05 (TOK-001), banks factory/schemas/shard.schema.json, banks factory/fixtures/shards/bic-notice.json]
-    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001). The signed URL carries only Policy, Signature and Key-Pair-Id (redeem's answer), which CloudFront checks and never keys or forwards; without a valid one CloudFront answers 403 and the bucket is not read. Whether that 403 carries the CORS headers is checked on the live distribution (banks WO-0014); where it does not, the web build treats an unreadable answer as a refusal (app ACCT-043). Before its first put, every publish requests one shard path without a signature and stops unless CloudFront refuses it, so shards are never published to a distribution that would serve them unsigned (banks WO-0006)
+    note: v1 gained the optional top-level bicNotice before any v1 reader existed; later changes need /v2/ (SHARD-001). The signed URL carries only Policy, Signature and Key-Pair-Id (redeem's answer), which CloudFront checks and never keys or forwards; without a valid one CloudFront answers 403 and the bucket is not read. Whether that 403 carries the CORS headers is checked on the live distribution (banks WO-0014); where it does not, the web build treats an unreadable answer as a refusal (app ACCT-043). Before its first put, every publish requests one shard path without a signature and stops unless CloudFront refuses it, so shards are never published to a distribution that would serve them unsigned (banks WO-0006). The app's web build sends it with no request header, a CORS simple request (SVC-004, app ACCT-041); the app caches by prefix, never by the signed URL, so a cached shard needs no signature (app ACCT-038).
 
   - id: ownfolio.banks.directory.v1.getTokenKeys
-    from: [ownfolio.client.app, ownfolio.banks.tokens.redeemer, ownfolio.banks.tokens.issuer]
+    from: [ownfolio.client.core.tokens, ownfolio.banks.tokens.redeemer, ownfolio.banks.tokens.issuer]
     to: ownfolio.banks.directory
     signature: GET /v1/token-keys.json -> TokenKeys (issuerName, issuerUrl, redeemerUrl, keys[month, keyId, publicKey, notBefore])
     style: sync
@@ -437,7 +459,7 @@ interfaces:
     note: the only writer of the file. Ordering towards the issuer key parameters keeps the issuer safe on any partial failure - a key's parameter is created before the file lists it, a listed current or previous key is never replaced, and old parameters are deleted only after the file is written - so a run that stops half way leaves at worst a key not yet published (the issuer answers try later for that month until a run succeeds), never a published key without its private key or a signing key clients cannot verify (banks WO-0012). No CloudFront invalidation
 
   - id: ownfolio.banks.tokens.issuer.issue
-    from: ownfolio.client.app
+    from: ownfolio.client.core.tokens
     to: ownfolio.banks.tokens.issuer
     signature: POST {proof, tokenRequests[1..50]} -> {tokenResponses[]} (same order); proof is a purchase proof or the web beta request, exactly {"kind":"web-beta"}, which carries 1 to 10 token requests; 400 malformed or not the current key, 403 proof refused (also the web beta request while the beta is off), 409 over quota ({remaining} - what the purchase has left this UTC month, or what is left of today's web beta budget); 429 or 5xx try later
     style: sync
@@ -449,7 +471,7 @@ interfaces:
     note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and signs and counts nothing. The issuer signs only with the current UTC month's key as /v1/token-keys.json publishes it; a token request for any other key, or whose blinded message is not below that key's modulus, is malformed (400). Every check runs before the count, so a 400, 403 or 409 counts nothing; store proofs are refused (403) until banks WO-0009 whatever the accepted proof kinds say
 
   - id: ownfolio.banks.tokens.redeemer.redeem
-    from: ownfolio.client.app
+    from: ownfolio.client.core.tokens
     to: ownfolio.banks.tokens.redeemer
     signature: POST {token} -> {policy, signature, keyPairId, expires} (CloudFront signed URL policy, 15 minutes); 400 malformed, 403 not accepted; 429 or 5xx try later
     style: sync
@@ -483,6 +505,18 @@ interfaces:
     identifies_user: false   # public register data, no user involved
     contract: [banks spec 01 (DIR-003, DIR-007, DIR-008), banks factory/schemas/sources-manifest.schema.json]
     note: a missing file, or one whose SHA-256 differs, stops the publish before any upload. The release named after each published dataVersion carries that build's raw files and its data/sources/manifest.json (DIR-008), which is also what the next publish compares with (OPS-004)
+
+  - id: ownfolio.client.core.tokens.shardSignature
+    from: ownfolio.client.core.banksearch
+    to: ownfolio.client.core.tokens
+    signature: ask for a shard signature -> {policy, signature, keyPairId, expires} or none (no token left, issuer or redeemer unreachable, wallet off); report a refused signature -> it is never handed out again
+    style: sync          # in-process, inside the one 5-second limit of ACCT-043
+    idempotent: false    # may spend one token
+    batched: false
+    cacheable: true      # the same signature is returned while it has at least 60 seconds left (WO-0026)
+    identifies_user: false   # never leaves the device
+    contract: [app ADR 0010, app spec 12 (ACCT-038, ACCT-043, ACCT-062), banks factory/schemas/token-api.schema.json (redeemResponse)]
+    note: a self-hosted directory without tokens (banks SVC-006) is read with an unsigned access inside banksearch that never calls this; the app picks one by a build setting (app issue 30, owner question 8)
 
   - id: ownfolio.client.mcp.readLedger
     from: ownfolio.client.mcp
