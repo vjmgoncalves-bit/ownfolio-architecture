@@ -234,7 +234,9 @@ a bank the directory does not list).
   a key listed in `/v1/token-keys.json`; tokens kept only in the
   browser's storage for the build's own origin, never in the ledger, a
   backup or anything synced. Its requests to the issuer, the redeemer and
-  the service send no cookies or credentials and no referrer. When the
+  the service send no cookies or credentials and no referrer, and no
+  header but `Content-Type` on a POST, except that native builds send the
+  same generic `User-Agent` as the search request (`ACCT-041`). When the
   issuer refuses the web beta request (the beta is off, or today's budget
   is spent), the bank field works as the Standard field (`ACCT-043`)
   without an error, and the build asks again no sooner than the next UTC
