@@ -76,7 +76,7 @@ components:
     runs_on: user device, in-process in ownfolio.client.app only (never in ownfolio.client.mcp, LLM-006)
     status: planned
     depends_on: [core, bank-directory, token-issuer, token-redeemer]
-    notes: the client side of the anonymous tokens. Its cryptography (RFC 9474 RSABSSA-SHA384-PSS-Deterministic, RFC 9578 type 0x0002, the key file checks) has no network, clock or storage and must agree byte for byte with ownfolio.banks.tokens.core on the copied RFC vectors. Its wallet asks the issuer ahead of need with the web beta request, spends one token per 15-minute signature, and keeps tokens and the current signature only in device storage the app provides - never in the journal, a backup or anything synced (app ACCT-038, ACCT-062; banks TOK-001, TOK-002, TOK-009, TOK-015, TOK-016; app issue 30)
+    notes: the client side of the anonymous tokens. Its cryptography (RFC 9474 RSABSSA-SHA384-PSS-Deterministic, RFC 9578 type 0x0002, the key file checks) has no network, clock or storage and must agree byte for byte with ownfolio.banks.tokens.core on the copied RFC vectors. Its wallet asks the issuer ahead of need with the web beta request, spends one token per 15-minute signature, and keeps tokens and the current signature only in device storage the app provides - never in the journal, a backup or anything synced (app ACCT-038, ACCT-062; banks TOK-001, TOK-002, TOK-009, TOK-015, TOK-016; app issue 30). Blinding state (the inverse and the token input) lives only in memory for the one issue call that made it, and is never stored, logged or synced. Each month's key id is pinned on first use, and a key file that lists a pinned month with another key is refused whole - no issue, no redeem (key consistency, banks ADR 0005). The store holds only tokens, the current signature with the time it was received, the key pins and the planner's not-before time (app issue 83, WO-0026)
     decided_in: [app ADR 0010]
 
   - id: journal
@@ -444,7 +444,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 05 (TOK-002, TOK-009), banks factory/schemas/token-keys.schema.json, banks factory/fixtures/tokens/token-keys.json]
-    note: public like the manifest, through a cache behaviour of its own exact path (banks WO-0014); part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds. Freshness - written only by token-rotation (putTokenKeys) with Cache-Control max-age=300, so CloudFront and browsers keep a copy at most 5 minutes and the functions at most 1 hour more; the next month's key is listed from the 20th, about 9 to 12 days before it signs, and a month's key stays listed until the 20th of the second month after it, past the end of the following month, the last in which its tokens are accepted (banks TOK-002, TOK-010, WO-0012)
+    note: public like the manifest, through a cache behaviour of its own exact path (banks WO-0014); part of /v1/ (SHARD-001), so a breaking change is a new file under /v2/. The redeemer and the issuer read it through the distribution like any client, keep a good copy for at most one hour, send nothing from the call they serve and follow no redirect (banks WO-0011, WO-0010); the issuer also stops reading after 16 KiB or a few seconds. Freshness - written only by token-rotation (putTokenKeys) with Cache-Control max-age=300, so CloudFront and browsers keep a copy at most 5 minutes and the functions at most 1 hour more; the next month's key is listed from the 20th, about 9 to 12 days before it signs, and a month's key stays listed until the 20th of the second month after it, past the end of the following month, the last in which its tokens are accepted (banks TOK-002, TOK-010, WO-0012). The app's client sends no cookie, credential or referrer and follows no redirect; on the web it sends no header but Content-Type on a POST, and on native builds only User-Agent ownfolio besides that (app ACCT-041, ACCT-062; the native User-Agent decided by the owner, 2026-12-13, app issue 30 question E4; WO-0026)
 
   - id: ownfolio.banks.directory.v1.putTokenKeys
     from: ownfolio.banks.tokens.rotation
@@ -468,7 +468,7 @@ interfaces:
     cacheable: false
     identifies_user: true   # the purchase proof only, allowed by TOK-008; the web beta request identifies no one and the issuer keeps no state about its caller (TOK-015)
     contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-002, TOK-003, TOK-011, TOK-014, TOK-015, TOK-016, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/rfc9578-vectors.json, banks factory/fixtures/tokens/web-beta.json, banks factory/fixtures/tokens/quota.json]
-    note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and signs and counts nothing. The issuer signs only with the current UTC month's key as /v1/token-keys.json publishes it; a token request for any other key, or whose blinded message is not below that key's modulus, is malformed (400). Every check runs before the count, so a 400, 403 or 409 counts nothing; store proofs are refused (403) until banks WO-0009 whatever the accepted proof kinds say
+    note: nothing deployed yet, so no old callers (the web beta request changes the contract in place, release 0.2.0); a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and signs and counts nothing. The issuer signs only with the current UTC month's key as /v1/token-keys.json publishes it; a token request for any other key, or whose blinded message is not below that key's modulus, is malformed (400). Every check runs before the count, so a 400, 403 or 409 counts nothing; store proofs are refused (403) until banks WO-0009 whatever the accepted proof kinds say. The app's client sends no cookie, credential or referrer and follows no redirect; on the web it sends no header but Content-Type on a POST, and on native builds only User-Agent ownfolio besides that (app ACCT-041, ACCT-062; the native User-Agent decided by the owner, 2026-12-13, app issue 30 question E4; WO-0026)
 
   - id: ownfolio.banks.tokens.redeemer.redeem
     from: ownfolio.client.core.tokens
@@ -480,7 +480,7 @@ interfaces:
     cacheable: false
     identifies_user: false
     contract: [app ADR 0010, banks ADR 0011, banks spec 05 (TOK-001, TOK-002, TOK-004, TOK-017), banks factory/schemas/token-api.schema.json, banks factory/fixtures/tokens/redeem.json]
-    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and spends nothing
+    note: nothing deployed yet, so no old callers; a later breaking change gets a new function URL, listed in /v1/token-keys.json next to the old one. Browsers are allowed by the function URL's CORS (TOK-017), never by the code; an OPTIONS call that reaches the function gets 204 with an empty body and spends nothing. The app's client sends no cookie, credential or referrer and follows no redirect; on the web it sends no header but Content-Type on a POST, and on native builds only User-Agent ownfolio besides that (app ACCT-041, ACCT-062; the native User-Agent decided by the owner, 2026-12-13, app issue 30 question E4; WO-0026)
 
   - id: ownfolio.banks.generator.publish
     from: ownfolio.banks.generator.publisher
@@ -513,10 +513,10 @@ interfaces:
     style: sync          # in-process, inside the one 5-second limit of ACCT-043
     idempotent: false    # may spend one token
     batched: false
-    cacheable: true      # the same signature is returned while it has at least 60 seconds left (WO-0026)
+    cacheable: true      # the same signature is returned while it has at least 60 seconds left and was received less than 14 minutes ago, both measured from its receipt by the device clock (WO-0026)
     identifies_user: false   # never leaves the device
     contract: [app ADR 0010, app spec 12 (ACCT-038, ACCT-043, ACCT-062), banks factory/schemas/token-api.schema.json (redeemResponse)]
-    note: a self-hosted directory without tokens (banks SVC-006) is read with an unsigned access inside banksearch that never calls this; the app picks one by a build setting (app issue 30, owner question 8)
+    note: a self-hosted directory without tokens (banks SVC-006) is read with an unsigned access inside banksearch that never calls this; the app picks one by a build setting (app issue 30, owner question 8). Concurrent asks share one redemption, and no second token is taken while one is in flight. A signature is handed out only if it passes redeemResponse of token-api.schema.json, so the caller's URL-safe check never fails on it; a refused one is never handed out again, and a newer one stored meanwhile is kept (app issue 82, WO-0026)
 
   - id: ownfolio.client.mcp.readLedger
     from: ownfolio.client.mcp
