@@ -29,6 +29,7 @@ mentions, such as `fixtures/…` or `schemas/…`, are relative to that copy.
 | App-wide | [app/08-import-plugins.md](app/08-import-plugins.md) | `IMPORT` | draft | app |
 | App-wide | [app/10-visual-identity.md](app/10-visual-identity.md) | `UI` | draft | app |
 | App-wide | [app/11-localization.md](app/11-localization.md) | `L10N` | draft | app |
+| App-wide | [app/13-web-hosting.md](app/13-web-hosting.md) | `WEB` | draft | app |
 | Bank directory service | [services/bank-directory/00-service.md](services/bank-directory/00-service.md) | `SVC` | draft | bank directory |
 | Bank directory service | [services/bank-directory/01-directory-data.md](services/bank-directory/01-directory-data.md) | `DIR` | draft | bank directory |
 | Bank directory service | [services/bank-directory/02-shards.md](services/bank-directory/02-shards.md) | `SHARD` | draft | bank directory |
