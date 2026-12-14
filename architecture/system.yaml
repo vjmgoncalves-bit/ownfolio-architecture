@@ -7,7 +7,8 @@
 #
 # Every component has a fully qualified name (`fqn`), like a Java package:
 # ownfolio.<area>.<component>[.<part>]. Areas: `client` (runs on the user's
-# device) and `banks` (the bank directory service). An fqn never changes
+# device), `banks` (the bank directory service) and `web` (serves the app's
+# web build, app ADR 0016). An fqn never changes
 # once used; a renamed component gets a new entry and the old one is retired.
 # Interfaces between components are listed under `interfaces`, with the
 # properties of the interaction. Software Engineers derive code-level names
@@ -23,8 +24,9 @@ aws:
   region: eu-central-1          # banks OPS-001: data and stored copies stay in this region
   provisioning: cloudformation  # banks ADR 0003: infra/template.yaml + infra/bootstrap.yaml
   ci_access: github-oidc        # banks OPS-005: one narrow deploy role, no long-lived keys
-  # Every stack of the banks repository, its template, region and who applies
-  # it (banks ADR 0009, ADR 0010, TOK-013). `architect verify` reads these.
+  # Every stack, its template (in the banks repository unless `repo` says
+  # otherwise), region and who applies it (banks ADR 0009, ADR 0010, TOK-013;
+  # app ADR 0016). `architect verify` reads these.
   stacks:
     - name: ownfolio-banks
       template: infra/template.yaml
@@ -46,6 +48,16 @@ aws:
       template: infra/tokens.yaml
       region: eu-central-1
       applied_by: IT admin # after the tokens bootstrap and the service stack with banks WO-0014 (banks WO-0013)
+    - name: ownfolio-web-bootstrap
+      repo: app
+      template: infra/web-bootstrap.yaml
+      region: eu-central-1
+      applied_by: owner    # IAM only: the web build's deploy role (app ADR 0016)
+    - name: ownfolio-web
+      repo: app
+      template: infra/web.yaml
+      region: eu-central-1
+      applied_by: IT admin # the site's bucket and distribution (app ADR 0016)
 
 components:
   - id: core
@@ -87,6 +99,59 @@ components:
     runs_on: user-owned folder (local disk or a sync folder the user picks)
     status: planned
     decided_in: [app ADR 0002]
+
+  - id: web-host
+    fqn: ownfolio.web.host
+    repo: app
+    path: infra/web.yaml
+    kind: static files
+    runs_on: aws
+    status: planned
+    depends_on: [app]
+    notes: serves the app's web build (release 0.2.0, desktop web first) from its own https origin, at first the distribution's cloudfront.net host name. That origin is the only one the token functions' web origins setting names for the app (banks TOK-017, TOK-018), and the tokens of the web build live in its browser storage (app ACCT-038, ACCT-062), so nothing else is ever served from it. No visitor logs of any kind, only aggregate metrics (app CORE-005, as banks SVC-003). Covered by the account's CostBudget (banks OPS-002). A custom domain later is a separate change that also moves the web origins setting (app ADR 0016, app issue 30 question 7)
+    resources:
+      - logical: WebBucket
+        type: AWS::S3::Bucket
+        physical: ownfolio-web-<account id>   # AWS::AccountId at apply time; never written here
+        stack: ownfolio-web
+        notes: private, eu-central-1, Block Public Access on, bucket owner enforced, SSE-S3; origin for WebDistribution only; no versioning, lifecycle, logging, notification, replication, inventory or metrics configuration (app ADR 0016)
+      - logical: WebBucketPolicy
+        type: AWS::S3::BucketPolicy
+        stack: ownfolio-web
+        notes: only CloudFront, only WebDistribution (aws:SourceArn), s3:GetObject on the bucket's objects; no s3:ListBucket, so a missing path is a 403 (app ADR 0016)
+      - logical: WebOriginAccessControl
+        type: AWS::CloudFront::OriginAccessControl
+        stack: ownfolio-web
+        notes: the distribution's access to WebBucket, signing every origin request (sigv4, always)
+      - logical: WebDistribution
+        type: AWS::CloudFront::Distribution
+        stack: ownfolio-web
+        notes: https only (HTTP redirected to HTTPS), default root object index.html, standard and real-time logs off, no WAF, no code at the edge, no custom error response that serves another page; every behaviour uses WebCachePolicy and WebHeadersPolicy; its DomainName is the stack output that the banks tokens stack's WebOrigins takes as https://<that host> (app ADR 0016; banks TOK-017)
+      - logical: WebCachePolicy
+        type: AWS::CloudFront::CachePolicy
+        stack: ownfolio-web
+        notes: nothing from the request in the cache key except CloudFront's normalised Accept-Encoding; no query string, cookie or other header, so nothing a browser sends reaches the bucket
+      - logical: WebHeadersPolicy
+        type: AWS::CloudFront::ResponseHeadersPolicy
+        stack: ownfolio-web
+        notes: Referrer-Policy no-referrer (app ACCT-062, besides the page's meta tag), HSTS, X-Content-Type-Options nosniff, a frame policy that forbids embedding, and a content security policy with scripts only from the site itself and connections only to the site, the bank directory's distribution and the token function URLs, set exactly by the hosting work order; no CORS (the site is not read from other origins) (app ADR 0016)
+    decided_in: [app ADR 0016]
+
+  - id: web-publisher
+    fqn: ownfolio.web.host.publisher
+    repo: app
+    path: .github/workflows/publish-web.yaml
+    kind: ci workflow
+    runs_on: GitHub Actions, on push to main (and by hand on main); only its upload job runs in the web-publish environment and holds an OIDC token, never a pull request
+    status: planned
+    depends_on: [app, web-host]
+    notes: builds the web build from main with the release values of BANK_DIRECTORY_URL and BANK_DIRECTORY_SIGNED, held as variables of the workflow, never committed (app issue 30 question 8), then publishes it (publish). At most one run at a time; a re-run converges (app ADR 0016)
+    resources:
+      - logical: WebDeployRole
+        type: AWS::IAM::Role
+        stack: ownfolio-web-bootstrap
+        notes: applied by the owner. Trusted only through the account's existing GitHubOidcProvider (stack ownfolio-banks-bootstrap, the account's only provider for that address), audience sts.amazonaws.com and, with StringEquals, exactly the subject of the app repository's web-publish environment and its publish-web.yaml workflow on refs/heads/main. Maximum session one hour; one inline policy - s3:PutObject on WebBucket's objects and cloudfront:CreateInvalidation on WebDistribution; no read, list, delete, stack or other permission (as banks OPS-005, OPS-007)
+    decided_in: [app ADR 0016, banks ADR 0003]
 
   - id: app
     fqn: ownfolio.client.app
@@ -412,6 +477,29 @@ components:
 # for anything that leaves the device, except where a spec names the one
 # thing allowed (TOK-008).
 interfaces:
+  - id: ownfolio.web.host.getApp
+    from: ownfolio.client.app   # the web build, loaded by the user's browser
+    to: ownfolio.web.host
+    signature: GET of the web build's static files (index.html and the files the build lists)
+    style: sync
+    idempotent: true
+    batched: false
+    cacheable: true
+    identifies_user: false   # the browser sends its own request headers; nothing is logged (app ADR 0016)
+    contract: [app ADR 0016]
+
+  - id: ownfolio.web.host.publish
+    from: ownfolio.web.host.publisher
+    to: ownfolio.web.host
+    signature: put every file of the web build into WebBucket with its Content-Type, index.html last, then invalidate the changed paths
+    style: async   # a GitHub Actions job on merge to main
+    idempotent: true
+    batched: true
+    cacheable: false
+    identifies_user: false
+    contract: [app ADR 0016]
+    note: the deploy role can put and invalidate only, so files of an older build stay in the bucket unreferenced; nothing is deleted
+
   - id: ownfolio.banks.directory.v1.getManifest
     from: [ownfolio.client.core.banksearch, ownfolio.banks.generator.publisher]   # the publisher reads the live manifest to compare with it (OPS-004), without credentials
     to: ownfolio.banks.directory

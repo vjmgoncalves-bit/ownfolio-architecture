@@ -39,6 +39,7 @@ on a new product ADR is written here, with the next number of its folder.
 | [app/0007](app/0007-licensing-and-business-model.md) | Open core app, permissive formats, CLA |
 | [app/0009](app/0009-bank-directory-service.md) | The bank directory is an OwnFolio-operated service |
 | [app/0010](app/0010-premium-anonymous-tokens.md) | Premium bank search is checked with anonymous tokens |
+| [app/0016](app/0016-web-build-hosting-on-aws.md) | The web build is hosted on the project's AWS account (S3 and CloudFront) |
 | [bank-directory/0001](bank-directory/0001-static-shards-on-s3-and-cloudfront.md) | Static prefix shards on S3 and CloudFront, not a search API |
 | [bank-directory/0002](bank-directory/0002-dart-generator-built-in-github-actions.md) | The generator is Dart, run in GitHub Actions |
 | [bank-directory/0003](bank-directory/0003-cloudformation-and-github-oidc.md) | CloudFormation, deployed through GitHub OIDC |
