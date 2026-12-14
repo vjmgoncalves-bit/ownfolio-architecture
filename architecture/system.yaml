@@ -65,7 +65,7 @@ components:
     runs_on: user device, in-process in ownfolio.client.app only (never in ownfolio.client.mcp, LLM-006)
     status: planned
     depends_on: [core, bank-directory]
-    notes: the one part of the app that requests shards. Sends only the prefix and, when signed, the three signed URL parameters; on the web no request header; caches shards on the device by base URL and prefix, never by signed URL, for max-age and, when no new shard can be had, the stale-while-revalidate window; one 5-second limit per search covering the signature and the shard (app ACCT-038, ACCT-040 to ACCT-045, ACCT-062; banks SHARD-006, SHARD-009, TOK-001; app issue 30)
+    notes: the one part of the app that requests shards. Sends only the prefix and, when signed, the three signed URL parameters; on the web no request header; caches shards on the device by base URL and prefix, never by signed URL, for max-age and, when no new shard can be had, the stale-while-revalidate window; one 5-second limit per search covering the signature and the shard (app ACCT-038, ACCT-040 to ACCT-045, ACCT-062; banks SHARD-006, SHARD-009, TOK-001; app issue 30). A shard's freshness subtracts the response's Age where the app can read it (not on the web, where the distribution exposes no header, so a shard may be used up to one max-age longer there, accepted by the owner on 2026-12-14). A shard whose cache write fails is still used. A request still running at the limit is cancelled. Reads the manifest's attribution for Settings (WO-0021)
     decided_in: [app ADR 0009]
 
   - id: premium-tokens
@@ -96,6 +96,7 @@ components:
     runs_on: user device (iOS, Android, macOS, Windows, Linux, web)
     status: built
     depends_on: [core, journal, bank-search-client, premium-tokens]
+    notes: wires Premium (WO-0021) only in the web build and, for testing, desktop debug builds, with a base URL set. Provides the token store and the shard cache - on the web in the browser storage of the build's own origin, with taking a token and clearing a signature atomic across the origin's tabs, and a bounded shard cache that never makes a token write fail; elsewhere memory only. Never overrides the core's platform default. Turns the wallet's gate on at start when online search is allowed, and reports 'just turned on' only when the user turns it on. The tabs of one origin tell each other, in memory, when a search starts and when online search is turned off. The web build sets the no-referrer policy and sends with credentials off (app ACCT-037, ACCT-038, ACCT-042, ACCT-048, ACCT-062; app issues 82 and 86)
     decided_in: [app ADR 0001]
 
   - id: mcp-server
@@ -412,7 +413,7 @@ components:
 # thing allowed (TOK-008).
 interfaces:
   - id: ownfolio.banks.directory.v1.getManifest
-    from: [ownfolio.client.app, ownfolio.banks.generator.publisher]   # the publisher reads the live manifest to compare with it (OPS-004), without credentials
+    from: [ownfolio.client.core.banksearch, ownfolio.banks.generator.publisher]   # the publisher reads the live manifest to compare with it (OPS-004), without credentials
     to: ownfolio.banks.directory
     signature: GET /v1/manifest.json -> Manifest
     style: sync
@@ -421,6 +422,7 @@ interfaces:
     cacheable: true
     identifies_user: false
     contract: [banks spec 02 (SHARD-001, SHARD-011), banks factory/schemas/manifest.schema.json]
+    note: the app reads it only while Premium is on and online search is allowed, for the attribution in Settings (app ACCT-044), with the headers of a shard request and no signature. Its app caller was ownfolio.client.app until WO-0021, which is the first to call it, so no old caller exists
 
   - id: ownfolio.banks.directory.v1.getShard
     from: [ownfolio.client.core.banksearch, ownfolio.banks.generator.publisher]   # the publisher only unsigned, expecting the refusal (TOK-001, banks WO-0006)
