@@ -108,33 +108,37 @@ components:
     runs_on: aws
     status: planned
     depends_on: [app]
-    notes: serves the app's web build (release 0.2.0, desktop web first) from its own https origin, at first the distribution's cloudfront.net host name. That origin is the only one the token functions' web origins setting names for the app (banks TOK-017, TOK-018), and the tokens of the web build live in its browser storage (app ACCT-038, ACCT-062), so nothing else is ever served from it. No visitor logs of any kind, only aggregate metrics (app CORE-005, as banks SVC-003). Covered by the account's CostBudget (banks OPS-002). A custom domain later is a separate change that also moves the web origins setting (app ADR 0016, app issue 30 question 7)
+    notes: serves the app's web build (release 0.2.0, desktop web first) from its own https origin, at first the distribution's cloudfront.net host name. That origin is the only one the token functions' web origins setting names for the app (banks TOK-017, TOK-018), and the tokens of the web build live in its browser storage (app ACCT-038, ACCT-062), so nothing else is ever served from it. No visitor logs of any kind, only aggregate metrics (app CORE-005, as banks SVC-003). Covered by the account's CostBudget (banks OPS-002). A custom domain later is a separate change that also moves the web origins setting (app ADR 0016, app issue 30 question 7). Rules - app spec 13 (WEB-001 to WEB-008, WEB-015; app WO-0027)
     resources:
       - logical: WebBucket
         type: AWS::S3::Bucket
         physical: ownfolio-web-<account id>   # AWS::AccountId at apply time; never written here
         stack: ownfolio-web
-        notes: private, eu-central-1, Block Public Access on, bucket owner enforced, SSE-S3; origin for WebDistribution only; no versioning, lifecycle, logging, notification, replication, inventory or metrics configuration (app ADR 0016)
+        notes: private, eu-central-1, all four Block Public Access settings on, bucket owner enforced, SSE-S3; origin for WebDistribution only; no website hosting, versioning, lifecycle, logging, notification, replication, inventory, analytics or metrics configuration (app ADR 0016, app WEB-002)
       - logical: WebBucketPolicy
         type: AWS::S3::BucketPolicy
         stack: ownfolio-web
-        notes: only CloudFront, only WebDistribution (aws:SourceArn), s3:GetObject on the bucket's objects; no s3:ListBucket, so a missing path is a 403 (app ADR 0016)
+        notes: only CloudFront, only WebDistribution (aws:SourceArn), s3:GetObject on the bucket's objects; no s3:ListBucket, so a missing path is a 403 (app ADR 0016, app WEB-002)
       - logical: WebOriginAccessControl
         type: AWS::CloudFront::OriginAccessControl
         stack: ownfolio-web
-        notes: the distribution's access to WebBucket, signing every origin request (sigv4, always)
+        notes: the distribution's access to WebBucket, signing every origin request (sigv4, always) (app WEB-002)
       - logical: WebDistribution
         type: AWS::CloudFront::Distribution
         stack: ownfolio-web
-        notes: https only (HTTP redirected to HTTPS), default root object index.html, standard and real-time logs off, no WAF, no code at the edge, no custom error response that serves another page; every behaviour uses WebCachePolicy and WebHeadersPolicy; its DomainName is the stack output that the banks tokens stack's WebOrigins takes as https://<that host> (app ADR 0016; banks TOK-017)
+        notes: https only (HTTP redirected to HTTPS), GET and HEAD only, compressed, default root object index.html, PriceClass_100, no alternate domain name, one origin (WebBucket), no custom error response; standard (legacy or log delivery) and real-time logs off, no additional metrics, no WAF, no code at the edge; every behaviour uses WebCachePolicy and WebHeadersPolicy and no origin request policy; its DomainName is the stack output that the banks tokens stack's WebOrigins takes as https://<that host> (app ADR 0016, app WEB-003, WEB-004; banks TOK-017)
       - logical: WebCachePolicy
         type: AWS::CloudFront::CachePolicy
         stack: ownfolio-web
-        notes: nothing from the request in the cache key except CloudFront's normalised Accept-Encoding; no query string, cookie or other header, so nothing a browser sends reaches the bucket
+        notes: nothing from the request in the cache key except CloudFront's normalised Accept-Encoding (gzip and Brotli); no query string, cookie or other header, so nothing a browser sends reaches the bucket. Minimum, default and maximum TTL all one year (31536000 s), so CloudFront keeps each file until a publish invalidates it, whatever the file's own Cache-Control (no-cache, for browsers) says (app WEB-005, WEB-011)
       - logical: WebHeadersPolicy
         type: AWS::CloudFront::ResponseHeadersPolicy
         stack: ownfolio-web
-        notes: Referrer-Policy no-referrer (app ACCT-062, besides the page's meta tag), HSTS, X-Content-Type-Options nosniff, a frame policy that forbids embedding, and a content security policy with scripts only from the site itself and connections only to the site, the bank directory's distribution and the token function URLs, set exactly by the hosting work order; no CORS (the site is not read from other origins) (app ADR 0016)
+        notes: overrides the origin. Referrer-Policy no-referrer (app ACCT-062, besides the page's meta tag), HSTS one year with includeSubDomains and no preload, X-Content-Type-Options nosniff, X-Frame-Options DENY, and the content security policy of app WEB-007 - scripts only from the site itself (with 'wasm-unsafe-eval', never 'unsafe-eval' or inline script) and connections only to the site, the bank directory's distribution and the token issuer's and redeemer's function URLs; no CORS (the site is not read from other origins), no Server-Timing (app ADR 0016, app WEB-006, WEB-007)
+    settings:
+      - name: connection origins
+        values: three origins, each https:// and a host only (no path, no wildcard) - the bank directory's distribution, the token issuer's function URL and the token redeemer's function URL - added after 'self' in the content security policy's connect-src (app WEB-007)
+        where: parameters of the site stack ownfolio-web with no default, given by the IT admin when applying it, from the outputs of the banks stacks ownfolio-banks and ownfolio-banks-tokens, and kept on later updates; never committed to a repository or a recorded parameters file, like BANK_DIRECTORY_URL; not read by the code; not secrets (app WEB-007, owner decision of 2026-12-14, app WO-0027 question 4)
     decided_in: [app ADR 0016]
 
   - id: web-publisher
@@ -145,12 +149,12 @@ components:
     runs_on: GitHub Actions, on push to main (and by hand on main); only its upload job runs in the web-publish environment and holds an OIDC token, never a pull request
     status: planned
     depends_on: [app, web-host]
-    notes: builds the web build from main with the release values of BANK_DIRECTORY_URL and BANK_DIRECTORY_SIGNED, held as variables of the workflow, never committed (app issue 30 question 8), then publishes it (publish). At most one run at a time; a re-run converges (app ADR 0016)
+    notes: builds the web build from main with the release values of BANK_DIRECTORY_URL and BANK_DIRECTORY_SIGNED, held as repository variables (public values, never secrets), so the build job reads them without entering the web-publish environment, never committed (app issue 30 question 8; app WEB-009 as amended, owner decision of 2026-12-14, app WO-0027 design question 2), then publishes it (publish). Its default token permissions are none; the build job has contents read only and no OIDC token; only the upload job runs in the web-publish environment (its deployment branch rule allows only main) and has id-token write. Every action is pinned to a full commit SHA; it uses no secret (the role, bucket, distribution and the site's own origin are variables of the web-publish environment) and never prints a token. Until those are set, the upload job prints only the OIDC subject and fails before any AWS call (owner decision of 2026-12-14, app WO-0027 design question 1). At most one run at a time; a re-run converges. Its checks and upload plan (the origin check, the Content-Type table, Cache-Control) are a tool in the app repository that makes no AWS call; the workflow does the upload (app ADR 0016, app WEB-009 to WEB-012)
     resources:
       - logical: WebDeployRole
         type: AWS::IAM::Role
         stack: ownfolio-web-bootstrap
-        notes: applied by the owner. Trusted only through the account's existing GitHubOidcProvider (stack ownfolio-banks-bootstrap, the account's only provider for that address), audience sts.amazonaws.com and, with StringEquals, exactly the subject of the app repository's web-publish environment and its publish-web.yaml workflow on refs/heads/main. Maximum session one hour; one inline policy - s3:PutObject on WebBucket's objects and cloudfront:CreateInvalidation on WebDistribution; no read, list, delete, stack or other permission (as banks OPS-005, OPS-007)
+        notes: applied by the owner, after ownfolio-web, from whose outputs it takes the bucket name and the distribution id as parameters. Trusted only through the account's existing GitHubOidcProvider (stack ownfolio-banks-bootstrap, the account's only provider for that address), referenced by an ARN built from the partition and account id at apply time, never created again; audience sts.amazonaws.com and, with StringEquals, exactly one subject - the app repository, the web-publish environment and the publish-web.yaml workflow on refs/heads/main. GitHub's default subject claim for an environment job names only the repository and the environment, never the workflow file or its branch, so the app repository's OIDC subject claim is customised to the documented keys repo, context and job_workflow_ref (an owner step, as the banks repository's); the environment's main-only branch rule is a second lock. Maximum session one hour; one inline policy - s3:PutObject on WebBucket's objects (<bucket>/*, the one * in a resource, on this bucket only, because the build's file names change between Flutter versions) and cloudfront:CreateInvalidation on WebDistribution; no read, list, delete, stack or other permission, no * in an action (as banks OPS-005, OPS-007; app WEB-013, owner decision of 2026-12-14, app WO-0027 question 1)
     decided_in: [app ADR 0016, banks ADR 0003]
 
   - id: app
@@ -161,7 +165,7 @@ components:
     runs_on: user device (iOS, Android, macOS, Windows, Linux, web)
     status: built
     depends_on: [core, journal, bank-search-client, premium-tokens]
-    notes: wires Premium (WO-0021) only in the web build and, for testing, desktop debug builds, with a base URL set. Provides the token store and the shard cache - on the web in the browser storage of the build's own origin, with taking a token and clearing a signature atomic across the origin's tabs, and a bounded shard cache that never makes a token write fail; elsewhere memory only. Never overrides the core's platform default. Turns the wallet's gate on at start when online search is allowed, and reports 'just turned on' only when the user turns it on. The tabs of one origin tell each other, in memory, when a search starts and when online search is turned off. The web build sets the no-referrer policy and sends with credentials off (app ACCT-037, ACCT-038, ACCT-042, ACCT-048, ACCT-062; app issues 82 and 86)
+    notes: wires Premium (WO-0021) only in the web build and, for testing, desktop debug builds, with a base URL set. Provides the token store and the shard cache - on the web in the browser storage of the build's own origin, with taking a token and clearing a signature atomic across the origin's tabs, and a bounded shard cache that never makes a token write fail; elsewhere memory only. Never overrides the core's platform default. Turns the wallet's gate on at start when online search is allowed, and reports 'just turned on' only when the user turns it on. The tabs of one origin tell each other, in memory, when a search starts and when online search is turned off. The web build sets the no-referrer policy and sends with credentials off (app ACCT-037, ACCT-038, ACCT-042, ACCT-048, ACCT-062; app issues 82 and 86). On the web it offers Premium only when the browser has Web Locks and the base URL's origin is not the page's own; otherwise the Standard field, with no request and no online search notice (app WEB-010, WEB-014). The web build loads nothing from any host but its own origin except, with Premium on and online search allowed, the bank directory and the token functions; the engine's resources and the fonts are bundled, no fallback font is downloaded and no service worker is registered (app WEB-008, WO-0027)
     decided_in: [app ADR 0001]
 
   - id: mcp-server
@@ -480,25 +484,26 @@ interfaces:
   - id: ownfolio.web.host.getApp
     from: ownfolio.client.app   # the web build, loaded by the user's browser
     to: ownfolio.web.host
-    signature: GET of the web build's static files (index.html and the files the build lists)
+    signature: GET or HEAD of the web build's static files (index.html and the files the build lists); a missing path is 403
     style: sync
     idempotent: true
     batched: false
     cacheable: true
-    identifies_user: false   # the browser sends its own request headers; nothing is logged (app ADR 0016)
-    contract: [app ADR 0016]
+    identifies_user: false   # the browser sends its own request headers; none reaches the bucket and nothing is logged (app ADR 0016, WEB-003, WEB-004)
+    contract: [app ADR 0016, app spec 13 (WEB-004 to WEB-008)]
+    note: every response carries the headers of WebHeadersPolicy. Browsers get Cache-Control no-cache and revalidate on every load; CloudFront keeps each file until the next publish's invalidation (WEB-005, WEB-011)
 
   - id: ownfolio.web.host.publish
     from: ownfolio.web.host.publisher
     to: ownfolio.web.host
-    signature: put every file of the web build into WebBucket with its Content-Type, index.html last, then invalidate the changed paths
-    style: async   # a GitHub Actions job on merge to main
+    signature: put every file of the web build into WebBucket under its fixed name, with its Content-Type from a fixed table by extension and Cache-Control no-cache, index.html last, then one invalidation of the path /*
+    style: async   # a GitHub Actions job on push to main, or by hand on main
     idempotent: true
     batched: true
     cacheable: false
     identifies_user: false
-    contract: [app ADR 0016]
-    note: the deploy role can put and invalidate only, so files of an older build stay in the bucket unreferenced; nothing is deleted
+    contract: [app ADR 0016, app spec 13 (WEB-009 to WEB-013)]
+    note: stops before any upload when a file's extension is not in the table, or when BANK_DIRECTORY_URL is set and is not https:// or its origin is the site's own (WEB-010, WEB-011). The deploy role can put and invalidate only, so files of an older build stay in the bucket unreferenced; nothing is deleted, and nothing piles up while the file names stay fixed (no content hashes, WEB-009). One invalidation path per publish, within CloudFront's 1,000 free paths a month (WEB-015)
 
   - id: ownfolio.banks.directory.v1.getManifest
     from: [ownfolio.client.core.banksearch, ownfolio.banks.generator.publisher]   # the publisher reads the live manifest to compare with it (OPS-004), without credentials
