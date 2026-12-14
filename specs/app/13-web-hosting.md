@@ -101,8 +101,9 @@ and names the service's rules it borrows.
   `--csp`), with the CanvasKit renderer, bundled web resources (`WEB-008`),
   no source maps, no content hashes in file names and the base path `/`.
   It is built with the release values of `BANK_DIRECTORY_URL` and
-  `BANK_DIRECTORY_SIGNED`, held as variables of the `web-publish`
-  environment and never committed.
+  `BANK_DIRECTORY_SIGNED`, held as repository variables (public values,
+  never secrets), so the build job reads them without entering the
+  `web-publish` environment (`WEB-012`), and never committed.
 - **WEB-010** The bank directory and the token functions must be on
   other origins than the web build: the browser client sends with
   `withCredentials` false, which is fetch's `credentials: 'same-origin'`,
@@ -198,6 +199,12 @@ build their own bad inputs.
      (`WEB-005`, `WEB-009`, `WEB-011`).
   7. Publish on every merge to `main`, and by hand on `main` (`WEB-011`,
      `WEB-012`).
+- **Where the release build values live** (decided by the owner,
+  2026-12-14, app issue #30, design question 2 of app WO-0027, as
+  recommended): `BANK_DIRECTORY_URL` and `BANK_DIRECTORY_SIGNED` are
+  repository variables, not variables of the `web-publish` environment.
+  A job reads an environment's variables only when it runs in that
+  environment, and `WEB-012` keeps the build job out of it (`WEB-009`).
 
 ## Open questions
 
