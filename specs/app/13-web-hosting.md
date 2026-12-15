@@ -74,9 +74,7 @@ and names the service's rules it borrows.
   origin reads the site) and no `Server-Timing` header.
 - **WEB-007** The content security policy is exactly:
   `default-src 'none'`; `script-src 'self' 'wasm-unsafe-eval'`;
-  `style-src 'self'`, with `'unsafe-inline'` added only if the build is
-  shown not to start without it (Flutter's web engine writes style
-  elements at run time); `font-src 'self'`; `img-src 'self' data: blob:`;
+  `style-src 'self' 'unsafe-inline'`; `font-src 'self'`; `img-src 'self' data: blob:`;
   `connect-src 'self'` followed by the bank directory's origin and the
   token issuer's and redeemer's origins; `manifest-src 'self'`;
   `base-uri 'self'`; `form-action 'none'`; `frame-ancestors 'none'`;
@@ -87,7 +85,11 @@ and names the service's rules it borrows.
   host only (no path, no wildcard). The IT admin gives them when applying
   the stack, from the outputs of the bank directory's stacks, and keeps
   them on later updates; they are never committed, like
-  `BANK_DIRECTORY_URL`.
+  `BANK_DIRECTORY_URL`. `'unsafe-inline'` is allowed in `style-src`
+  because Flutter's web engine writes `<style>` elements at run time;
+  blocking them logs a content security policy violation on every load
+  and can hide the engine's text-editing input and reset its semantics
+  styles.
 - **WEB-008** The web build requests nothing from any host but its own
   origin, except the bank directory and the token functions, and those
   only while Premium is on and online search is allowed (`ACCT-042`).
@@ -188,7 +190,8 @@ build their own bad inputs.
   1. The deploy role may put objects under `<bucket>/*`, the one `*` in a
      resource, on the site bucket only (`WEB-013`).
   2. `'unsafe-inline'` in `style-src` only, and only if the build is shown
-     not to start without it (`WEB-007`).
+     not to start without it (`WEB-007`). Superseded by the owner's
+     decision of 2026-12-15 below.
   3. No fallback font download: characters no bundled font has show as
      boxes (`WEB-008`).
   4. The content security policy's connection origins are stack
@@ -205,6 +208,20 @@ build their own bad inputs.
   repository variables, not variables of the `web-publish` environment.
   A job reads an environment's variables only when it runs in that
   environment, and `WEB-012` keeps the build job out of it (`WEB-009`).
+- **Inline styles in the content security policy** (decided by the owner,
+  2026-12-15, decision card "Allow inline styles", superseding question 2
+  of app WO-0027): `style-src 'self' 'unsafe-inline'`, unconditionally;
+  `script-src` stays `'self' 'wasm-unsafe-eval'`, never `'unsafe-inline'`
+  (`WEB-007`). Evidence from the hand check of app PR #91 (task T20): the
+  release `--csp` build starts and renders under `style-src 'self'` in
+  en-US, el-GR and bg-BG, but the engine's two inline `<style>` elements
+  (one in `flutter-view`, one in the glass pane's shadow root) are
+  blocked, logging two `style-src-elem` violations on every load, against
+  the acceptance criterion of no violation in the console. With
+  `'unsafe-inline'` there are no violations and the screenshots are
+  pixel-identical. The security review added that the blocked styles hide
+  the engine's text-editing input and reset the semantics range input,
+  which T20 did not exercise.
 
 ## Open questions
 
