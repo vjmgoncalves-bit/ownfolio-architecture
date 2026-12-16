@@ -28,8 +28,8 @@ additional path mapping is:
    additional specialist reviews and Owner approval depend on the applicable
    risk policy.
 2. **Rule IDs.** A rule is written as `- **AREA-NNN** text`. Use the next free
-   number in its area across the whole repository. Never renumber or reuse an
-   ID; a withdrawn rule stays, marked `(withdrawn)`. Areas are listed in
+   number in its area across the whole repository (`bin/next-rule-id <AREA>`
+   prints it). Never renumber or reuse an ID; a withdrawn rule stays, marked `(withdrawn)`. Areas are listed in
    [`specs/README.md`](specs/README.md).
 3. **Open questions mean do not guess.** Route unresolved product intent and
    decisions reserved for human judgment to the Owner, as defined in the

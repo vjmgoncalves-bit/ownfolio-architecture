@@ -35,3 +35,7 @@ Owner approval is required only when reserved by the applicable risk policy.
    resource that the model does not know about.
 
 The model never holds secrets, account ids or anything about users.
+
+To read only the part of the model a job touches, run
+`bin/model-slice <fqn prefix | component id | stack name>...`: it prints the
+header, the matching components and every interface they call or provide.

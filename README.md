@@ -51,6 +51,8 @@ is [`releases/0.1.0.md`](releases/0.1.0.md).
 | [`releases/`](releases/) | One file per spec release: its scope, the rules it includes, its open questions and its sign-off. |
 | [`mirrors/`](mirrors/), [`bin/mirror`](bin/mirror) | Which files each product repository keeps a read-only copy of, and the script that copies or checks them. |
 | [`bin/check`](bin/check) | Run by CI on every PR: rule IDs are unique and every mirrored file exists. |
+| [`bin/model-slice`](bin/model-slice) | Prints only the components, interfaces and stacks a job touches from `architecture/system.yaml` (by fqn prefix, component id or stack name), so a role need not read the whole model. |
+| [`bin/next-rule-id`](bin/next-rule-id) | Prints the next free rule ID in an area (`bin/next-rule-id ACCT`), or every area's highest ID (`--list`). |
 
 ## Domains
 
