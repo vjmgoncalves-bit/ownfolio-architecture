@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Prints the next free rule ID in an area, across every spec in this
+# repository, so a new rule never reuses or collides with an existing one.
+#
+#   bin/next-rule-id <AREA>       for example: bin/next-rule-id ACCT -> ACCT-063
+#   bin/next-rule-id --list       every area with its highest ID
+#
+# IDs are never renumbered or reused, so the next one is always the highest
+# defined so far plus one, even when a lower number is free.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ids="$(grep -rhoE '^\s*-\s+\*\*[A-Z0-9]+-[0-9]{3}\*\*' specs | sed -E 's/.*\*\*([A-Z0-9]+)-([0-9]{3})\*\*.*/\1 \2/')"
+if [[ "${1:-}" == "--list" ]]; then
+  sort -k1,1 -k2,2n <<<"$ids" | awk '{ max[$1] = $2 } END { for (a in max) printf "%s-%s\n", a, max[a] }' | sort
+  exit 0
+fi
+area="${1:?usage: bin/next-rule-id <AREA> | --list}"
+[[ "$area" =~ ^[A-Z0-9]+$ ]] || { echo "area must be upper case, like ACCT" >&2; exit 2; }
+max="$(awk -v a="$area" '$1 == a { n = $2 + 0; if (n > m) m = n } END { print m + 0 }' <<<"$ids")"
+if [[ "$max" == 0 ]]; then
+  echo "no rules in area $area yet; check the area name, then start at $area-001" >&2
+  echo "$area-001"; exit 0
+fi
+printf '%s-%03d\n' "$area" "$((max + 1))"
